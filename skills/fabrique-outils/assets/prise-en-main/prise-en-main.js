@@ -1,15 +1,19 @@
 /* ==========================================================================
    PRISE EN MAIN INTÉGRÉE — module générique (skill fabrique-outils)
-   Version du module : 1.0.0
+   Version du module : voir MODULE ci-dessous
    Origine : la visite guidée d'un premier outil, rendue indépendante
    de l'outil qui l'accueille.
 
    Ce que fait le module :
-   1. fenêtre d'accueil à la première ouverture (par version majeure de l'appli) ;
+   1. fenêtre d'accueil qui s'ouvre seule UNE fois, à la toute première utilisation
+      (jamais si le navigateur ne peut rien retenir : on ne la rouvre pas à chaque lancement) ;
    2. visite guidée sur l'écran réel : zone éclairée, bulle, clavier ← → Échap ;
    3. guide complet en chapitres, imprimable en A4 portrait ;
    4. encadré « Nouveautés de la version x.y » une fois après une mise à jour ;
-   5. bouton permanent « ? Prise en main ».
+   5. bouton permanent « ? Prise en main » : l'aide reste toujours là, mais sur demande ;
+   6. assistant « 💬 Une question ? » (facultatif) : répond avec les mots de l'agent à partir
+      du guide, de la visite et des questions fournies. Pas d'IA, aucune donnée de l'outil lue,
+      la question tapée n'est ni enregistrée ni envoyée.
 
    Aucune dépendance, aucun appel réseau, aucune donnée de l'outil modifiée.
    L'application fournit ses textes et ses étapes : PriseEnMain.init({...}).
@@ -18,9 +22,9 @@
 (function (global) {
   'use strict';
 
-  const MODULE = '1.2.0';
+  const MODULE = '1.3.0';
   let C = null;                                   // configuration fournie par l'application
-  const T = { i: 0, etapes: [], couche: null, raf: 0, retour: null };
+  const T = { i: 0, etapes: [], couche: null, raf: 0, retour: null, apres: null, perso: false };
 
   /* ---------- petits outils ---------- */
   const lsGet = k => { try { return global.localStorage.getItem(k); } catch (e) { return null; } };
@@ -33,7 +37,12 @@
   const urlSure = u => /^(https?:\/\/|\/|\.{0,2}\/|#)/i.test(String(u || '')) ? esc(u) : '';
   const majeure = v => String(v || '1').split('.')[0];
   const mineure = v => { const p = String(v || '1.0').split('.'); return p[0] + '.' + (p[1] || '0'); };
-  const cleVu = () => C.appli + '-pem-v' + majeure(C.version);
+  const cleVu = () => C.appli + '-pem-vu';
+  const cleVuAncienne = () => C.appli + '-pem-v' + majeure(C.version);   // modules 1.0 à 1.2 : outil déjà ouvert
+  /* Le navigateur peut-il retenir quelque chose ? (stratégie de poste, navigation privée stricte : parfois non) */
+  function memoireDisponible() {
+    try { const k = '__pem_essai'; global.localStorage.setItem(k, '1'); global.localStorage.removeItem(k); return true; } catch (e) { return false; }
+  }
   const cleVersion = () => C.appli + '-pem-version';
   /* « import » vise [data-tuto="import"] ; un sélecteur CSS (#, ., [) est accepté tel quel */
   const selecteur = c => (/^[#.\[]/.test(c) ? c : '[data-tuto="' + c + '"]');
@@ -53,7 +62,7 @@
     if (e.shiftKey && document.activeElement === premier) { e.preventDefault(); dernier.focus(); }
     else if (!e.shiftKey && document.activeElement === dernier) { e.preventDefault(); premier.focus(); }
   }
-  function fermerTout() { fermerVisite(true); fermerFenetre('pem-accueil'); fermerFenetre('pem-nouveautes'); fermerGuide(); }
+  function fermerTout() { fermerVisite(true); fermerFenetre('pem-accueil'); fermerFenetre('pem-nouveautes'); fermerGuide(); fermerAssistant(); }
 
   /* ---------- fenêtres simples (accueil, nouveautés) ---------- */
   /* Contrôle où rendre le focus à la fermeture d'une fenêtre : celui qui l'a ouverte (s'il reste dans la page),
@@ -90,6 +99,8 @@
   }
 
   /* ---------- 1. accueil ---------- */
+  /* Ouverte seule (auto), la fenêtre est notée « vue » dès son affichage : quoi que fasse l'agent
+     (visite, guide, Fermer, Échap), elle ne se rouvrira plus seule. Le bouton « ? Prise en main » la rouvre à la demande. */
   function ouvrirAccueil(auto) {
     const a = C.accueil || {};
     const idees = (a.idees || []).slice(0, 3).map((x, k) =>
@@ -101,18 +112,18 @@
       '<div class="pem-actions">' +
         '<button type="button" class="pem-b pri" id="pem-go-visite">Faire la visite guidée' + (a.duree ? ' (' + a.duree + ')' : '') + '</button>' +
         '<button type="button" class="pem-b" id="pem-go-guide">Lire le guide complet</button>' +
-        '<button type="button" class="pem-b lien" id="pem-plus-tard">' + (auto ? 'Plus tard' : 'Fermer') + '</button>' +
+        '<button type="button" class="pem-b lien" id="pem-plus-tard">Fermer</button>' +
       '</div>' +
-      '<p class="pem-pied">Cette aide reste disponible à tout moment avec le bouton <b>? Prise en main</b>.' +
-      (auto ? ' <button type="button" class="pem-b lien" id="pem-jamais">Ne plus proposer au démarrage</button>' : '') + '</p>',
+      '<p class="pem-pied">' + (auto ? 'Cette fenêtre ne s’ouvre seule qu’à la première utilisation. ' : '') +
+      'L’aide reste disponible à tout moment avec le bouton <b>? Prise en main</b>' +
+      (C.assistant ? ', et le bouton <b>Une question ?</b> répond avec vos mots' : '') + '.</p>',
       '#pem-go-visite');
-    const vu = () => { lsSet(cleVu(), '1'); lsSet(cleVersion(), C.version); };
+    if (auto) { lsSet(cleVu(), '1'); lsSet(cleVersion(), C.version); }
     const fermer = () => fermerFenetre('pem-accueil', true);
     surEchap('pem-accueil', fermer);
-    b.querySelector('#pem-go-visite').addEventListener('click', () => { vu(); fermerFenetre('pem-accueil'); lancerVisite(); });
-    b.querySelector('#pem-go-guide').addEventListener('click', () => { vu(); fermerFenetre('pem-accueil'); ouvrirGuide(0); });
+    b.querySelector('#pem-go-visite').addEventListener('click', () => { fermerFenetre('pem-accueil'); lancerVisite(); });
+    b.querySelector('#pem-go-guide').addEventListener('click', () => { fermerFenetre('pem-accueil'); ouvrirGuide(0); });
     b.querySelector('#pem-plus-tard').addEventListener('click', fermer);
-    const j = b.querySelector('#pem-jamais'); if (j) j.addEventListener('click', () => { vu(); fermer(); });
   }
 
   /* ---------- 2. nouveautés ---------- */
@@ -132,12 +143,15 @@
   }
 
   /* ---------- 3. visite guidée ---------- */
-  function lancerVisite() {
+  /* perso : étapes fournies à la volée (« Montre-moi » de l'assistant) ; apres : appelée à la fermeture */
+  function lancerVisite(perso, apres) {
     fermerTout();
     T.retour = document.querySelector('[data-tuto="aide"]');
+    T.perso = Array.isArray(perso);
+    T.apres = typeof apres === 'function' ? apres : null;
     /* une étape dont l'élément n'existe pas du tout (fonction absente, profil) est retirée ;
        un élément présent mais masqué reste : la fonction « avant » de l'étape peut l'afficher */
-    T.etapes = C.etapes.filter(s => !s.cible || document.querySelector(selecteur(s.cible)));
+    T.etapes = (T.perso ? perso : C.etapes).filter(s => !s.cible || document.querySelector(selecteur(s.cible)));
     T.i = 0;
     const L = el('div', 'pem-couche'); L.id = 'pem-visite';
     L.innerHTML = '<div class="pem-bloc"></div><div class="pem-trou" id="pem-trou"></div>' +
@@ -173,6 +187,14 @@
     }
     const n = T.etapes.length, dernier = T.i === n - 1;
     const bulle = document.getElementById('pem-bulle');
+    if (T.perso && n === 1) {                       // « Montre-moi » : une seule bulle, retour à l'assistant
+      bulle.innerHTML = '<div class="pem-num">Ici, sur l’écran</div><h3 id="pem-titre-etape">' + s.titre + '</h3><div class="pem-texte">' + s.texte + '</div>' +
+        '<div class="pem-nav"><span class="pem-points"></span><button type="button" class="pem-b pri" id="pem-suiv">' + (T.apres ? 'Revenir à l’assistant' : 'Compris') + '</button></div>';
+      bulle.querySelector('#pem-suiv').addEventListener('click', () => fermerVisite());
+      if (cible) { const r = cible.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight - 20) { cible.scrollIntoView({ block: 'center' }); await attendre(60); } }
+      placer(); bulle.querySelector('#pem-suiv').focus({ preventScroll: true });
+      return;
+    }
     bulle.innerHTML =
       '<div class="pem-num">Étape ' + (T.i + 1) + ' sur ' + n + '</div>' +
       '<h3 id="pem-titre-etape">' + s.titre + '</h3><div class="pem-texte">' + s.texte + '</div>' +
@@ -231,7 +253,9 @@
     T.couche.remove(); T.couche = null; cancelAnimationFrame(T.raf);
     global.removeEventListener('resize', placer); document.removeEventListener('scroll', placer, true);
     document.removeEventListener('keydown', clavier, true);
-    if (typeof C.surFin === 'function') { try { C.surFin(); } catch (e) { /* remise en état facultative */ } }
+    const apres = T.apres, perso = T.perso; T.apres = null; T.perso = false;
+    if (!perso && typeof C.surFin === 'function') { try { C.surFin(); } catch (e) { /* remise en état facultative */ } }
+    if (apres && !silencieux) { apres(); return; }
     if (!silencieux && T.retour) T.retour.focus({ preventScroll: true });
   }
 
@@ -293,6 +317,331 @@
     setTimeout(() => { if (!global.matchMedia('print').matches) fin(); }, 1500);
   }
 
+  /* ---------- 6. assistant de l'outil : 100 % local, sans IA ---------- */
+  /* Il cherche dans ce que l'application a écrit (questions, messages d'erreur, guide, visite), avec les mots
+     de l'agent : accents, majuscules, pluriels, fautes de frappe et synonymes courants sont tolérés.
+     Il ne lit aucune donnée de l'outil ; la question tapée n'est ni enregistrée ni envoyée. */
+  const A = { index: null, panneau: null, fil: null, saisie: null, bouton: null, derniere: '' };
+  const SEUIL = 1.4;                                // en dessous : « pas de réponse sûre »
+  const MOTS_VIDES = new Set(('a ai as au aux avec c ca cela ce ces cet cette comment d dans de des dois doit donc du elle elles en est et etre ' +
+    'faire fais fait faut il ils j je l la le les leur lui m ma me mes moi mon n ne nous on ou par pas peut peux pour pourquoi puis qu quand que ' +
+    'quel quelle quelles quels qui quoi s sa se ses si son sur t ta te tes toi ton tu un une va vais veux voudrais vos votre vous y svp stp').split(' '));
+  const SYNONYMES = [
+    'enregistrer sauvegarder garder conserver sauver', 'imprimer impression papier',
+    'exporter export telecharger extraire extraction sortir sortie generer', 'importer import deposer depot charger glisser ajouter',
+    'supprimer effacer retirer enlever', 'modifier corriger changer editer rectifier', 'rechercher recherche chercher trouver retrouver filtrer',
+    'bug probleme plante bloque panne impossible', 'erreur message alerte avertissement', 'word docx traitement', 'excel xlsx tableur calc csv', 'pdf acrobat',
+    'aide tutoriel visite guide didacticiel', 'contact referent responsable joindre signaler support', 'donnees confidentialite rgpd personnelles securite',
+    'version nouveautes nouveau', 'annuler retour revenir defaire', 'valider confirmer', 'fichier document piece', 'ligne rangee enregistrement',
+    'outil logiciel application appli programme'];
+  const SUFFIXES = ['issement', 'ement', 'ation', 'atrice', 'ateur', 'ance', 'ence', 'able', 'ible', 'ique', 'iste', 'euse', 'eur', 'ment',
+    'ite', 'ion', 'ee', 'er', 'ez', 'ent', 'ait', 'ai', 'e'];
+  const normaliser = t => String(t == null ? '' : t).toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  function racine(m) {                              // racine très simple : pluriel puis suffixe courant
+    if (m.length <= 3 || /\d/.test(m)) return m;
+    if (/[sx]$/.test(m) && m.length >= 4) m = m.slice(0, -1);
+    for (const s of SUFFIXES) if (m.endsWith(s) && m.length - s.length >= (s === 'ion' ? 5 : 4)) return m.slice(0, -s.length);
+    return m;
+  }
+  const mots = t => normaliser(t).split(' ').filter(m => m && !MOTS_VIDES.has(m)).map(racine);
+  const texteDe = html => { const t = document.createElement('template'); t.innerHTML = String(html || ''); return t.content.textContent.replace(/\s+/g, ' ').trim(); };
+  function distance(a, b, max) {                    // distance d'édition, arrêtée dès qu'elle dépasse max
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    let prec = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const cour = [i]; let mini = i;
+      for (let j = 1; j <= b.length; j++) {
+        cour[j] = Math.min(prec[j] + 1, cour[j - 1] + 1, prec[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (cour[j] < mini) mini = cour[j];
+      }
+      if (mini > max) return max + 1;
+      prec = cour;
+    }
+    return prec[b.length];
+  }
+
+  /* ----- ce que l'assistant sait : rassemblé une fois, à la première ouverture ----- */
+  function numChapitre(x) {
+    if (x == null) return undefined;
+    if (typeof x === 'number') return x;
+    const n = normaliser(x), k = chapitres().findIndex(c => normaliser(c[0]) === n);
+    return k >= 0 ? k : undefined;
+  }
+  function recolterChapitre(E, titre, intro, html, i) {
+    const t = document.createElement('template'); t.innerHTML = String(html || '');
+    t.content.querySelectorAll('details').forEach(d => {             // chaque question repliable du guide
+      const s = d.querySelector('summary'); if (!s) return;
+      const corps = d.cloneNode(true); corps.querySelector('summary').remove();
+      E.push({ titre: s.textContent.trim(), r: corps.innerHTML, chapitre: i, source: 'faq', poids: 1.1 });
+    });
+    t.content.querySelectorAll('h4').forEach(h => {                  // chaque intertitre du guide
+      const parts = []; let n = h.nextElementSibling;
+      while (n && !/^H[1-4]$/.test(n.tagName)) { parts.push(n.outerHTML); n = n.nextElementSibling; }
+      if (parts.length && texteDe(parts.join('')).length > 3) E.push({ titre: h.textContent.trim(), contexte: titre, r: parts.join(''), chapitre: i, source: 'section', poids: 0.95 });
+    });
+    E.push({ titre, motsCles: texteDe(intro), texteIndex: texteDe(html), chapitre: i, source: 'chapitre', poids: 0.8,
+      r: (intro ? '<p>' + intro + '</p>' : '') + '<p>Le chapitre « ' + esc(titre) + ' » du guide en parle en détail.</p>' });
+  }
+  function nouveautesHtml() { const h = (C.nouveautes || {})[mineure(C.version)]; return h ? '<p>Nouveautés de cette version :</p>' + h : ''; }
+  function entreesIntegrees() {
+    const contact = (C.referent ? '<p>Référent : <b>' + esc(C.referent) + '</b>' + (C.suppleant ? ', suppléant : ' + esc(C.suppleant) : '') + '.</p>' : '') +
+      (urlSure(C.signalement) ? '<p><a href="' + urlSure(C.signalement) + '" target="_blank" rel="noopener noreferrer">Signaler un problème ou proposer une idée</a> : le référent est prévenu.</p>' : '');
+    const date = new Date(C.dateVersion || '');
+    return [
+      { titre: 'Faire la visite guidée', variantes: ['par où commencer', 'découvrir l’outil', 'tutoriel', 'je débute', 'comment ça marche', 'première utilisation'],
+        r: '<p>La visite guidée montre l’essentiel directement sur l’écran, étape par étape.</p>', action: 'visite', source: 'aide', poids: 1 },
+      { titre: 'Ouvrir ou imprimer le guide complet', variantes: ['mode d’emploi', 'documentation', 'notice', 'manuel', 'imprimer le guide'],
+        r: '<p>Le guide complet reprend tout, chapitre par chapitre ; il s’imprime en A4.</p>', action: 'guide', source: 'aide', poids: 1 },
+      contact ? { titre: 'Qui contacter en cas de problème ?', variantes: ['signaler un problème', 'l’outil plante', 'bug', 'référent', 'demander de l’aide à quelqu’un', 'contacter le support'],
+        motsCles: 'panne', r: contact, source: 'aide', poids: 1.1 } : null,
+      { titre: 'Quelle est la version de l’outil ?', variantes: ['numéro de version', 'nouveautés', 'quoi de neuf', 'mise à jour'],
+        r: '<p>' + esc(C.nom) + ', version <b>' + esc(C.version) + '</b>' + (isNaN(date) ? '' : ' du ' + date.toLocaleDateString('fr-FR')) + '.</p>' + nouveautesHtml(), source: 'aide', poids: 1.1 },
+      { titre: 'Où vont mes données ?', variantes: ['confidentialité', 'données personnelles', 'RGPD', 'sécurité', 'qui voit mes fichiers', 'l’assistant voit-il mes chiffres'],
+        r: (C.confidentialite ? '<p>' + C.confidentialite + '</p>' : '') + '<p>Cet assistant ne lit pas vos données : il cherche seulement dans le guide de l’outil. Votre question n’est ni enregistrée ni envoyée.</p>', source: 'aide', poids: 1.1 },
+      { titre: 'Que sait faire cet assistant ?', variantes: ['qui es-tu', 'es-tu une IA', 'intelligence artificielle', 'comment poser une question'],
+        r: '<p>Il retrouve la bonne réponse du guide à partir de vos mots, même avec une faute de frappe, et peut vous <b>montrer</b> l’endroit sur l’écran. Ce n’est pas une IA : il ne voit pas vos chiffres et ne devine rien. Posez une question courte, une idée à la fois.</p>', source: 'aide', poids: 0.9 },
+    ].filter(Boolean);
+  }
+  function entreesAssistant() {
+    const as = typeof C.assistant === 'object' ? C.assistant : {}, E = [];
+    (as.questions || []).forEach(x => E.push({ titre: x.q, variantes: x.variantes || [], motsCles: x.motsCles || '', r: x.r, montrer: x.montrer,
+      chapitre: numChapitre(x.chapitre), action: x.action, source: 'question', poids: 1.15 }));
+    Object.keys(as.erreurs || {}).forEach(code => {
+      const v = as.erreurs[code], o = typeof v === 'string' ? { r: v } : v;
+      E.push({ titre: o.titre ? code + ' : ' + o.titre : 'Message ' + code, cle: o.titre || code, variantes: [code].concat(o.variantes || []),
+        motsCles: o.motsCles || '', r: o.r, montrer: o.montrer, chapitre: numChapitre(o.chapitre), code, source: 'erreur', poids: 1.05 });
+    });
+    chapitres().forEach((c, i) => recolterChapitre(E, c[0], c[1], c[2], i));
+    C.etapes.forEach(s => { if (s.cible && s.titre) E.push({ titre: s.titre, r: s.texte, montrer: s.cible, source: 'etape', poids: 0.95 }); });
+    const vus = new Set();                          // une même question écrite deux fois : la première l'emporte
+    return E.concat(entreesIntegrees()).filter(e => {
+      const k = normaliser(e.titre); if (!k || (!e.r && !e.action) || vus.has(k)) return false; vus.add(k); return true;
+    });
+  }
+  function groupesSynonymes(cfg) {                 // [['a','b'], 'c d', …] ou { a: ['b','c'] }
+    if (!cfg) return [];
+    if (Array.isArray(cfg)) return cfg.map(g => (Array.isArray(g) ? g.join(' ') : String(g)));
+    return Object.keys(cfg).map(k => k + ' ' + [].concat(cfg[k]).join(' '));
+  }
+  function indexer(entrees, synonymes) {
+    const docs = entrees.map(e => {
+      const tf = new Map(); let lg = 0;
+      const compter = (texte, p) => mots(texte).forEach(m => { tf.set(m, (tf.get(m) || 0) + p); lg += p; });
+      const phrases = [e.cle || e.titre].concat(e.variantes || []);
+      compter(phrases.join(' '), 3);
+      if (phrases.some(x => PANNE.test(normaliser(x)))) compter('panne', 3);
+      compter((e.motsCles || '') + ' ' + (e.contexte || ''), 2);
+      compter(e.texteIndex || texteDe(e.r), 1);
+      return { e, tf, lg, phrases: phrases.map(normaliser).filter(p => p.length > 6) };
+    });
+    const df = new Map();
+    docs.forEach(d => d.tf.forEach((_, m) => df.set(m, (df.get(m) || 0) + 1)));
+    const syn = new Map();
+    SYNONYMES.concat(groupesSynonymes(synonymes)).forEach(g => {
+      const rs = [...new Set(mots(g))];
+      rs.forEach(r => { const s = syn.get(r) || new Set(); rs.forEach(x => { if (x !== r) s.add(x); }); syn.set(r, s); });
+    });
+    return { docs, df, syn, candidats: [...new Set([...df.keys(), ...syn.keys()])], moy: docs.reduce((s, d) => s + d.lg, 0) / Math.max(1, docs.length) };
+  }
+  function variantesMot(I, m) {                     // le mot, ses synonymes, et les mots proches (préfixe, faute de frappe)
+    const v = new Map([[m, 1]]);
+    const ajouter = (x, w) => { if ((v.get(x) || 0) < w) v.set(x, w); };
+    (I.syn.get(m) || []).forEach(s => ajouter(s, 0.8));
+    const connu = I.df.has(m) || I.syn.has(m);
+    for (const x of I.candidats) {
+      if (x === m) continue;
+      if (m.length >= 5 && x.length >= 5 && (x.startsWith(m) || m.startsWith(x))) { ajouter(x, 0.7); continue; }
+      const max = connu ? 0 : (m.length >= 8 ? 2 : (m.length >= 5 ? 1 : 0));
+      if (max && distance(m, x, max) <= max) ajouter(x, 0.6);
+    }
+    [...v].forEach(([x, w]) => { if (x !== m && w < 0.8) (I.syn.get(x) || []).forEach(s => ajouter(s, w * 0.8)); });
+    return v;
+  }
+  /* « ne marche pas », « n'arrive pas », « plante »… : un signe de panne, qu'on note par un mot commun
+     aux questions et aux réponses (« Le dépôt ne réagit pas » est ainsi rapproché de « le dépôt ne marche pas ») */
+  const PANNE = /\b(ne|n)\b.*\b(pas|plus|rien)\b|\b(marche|fonctionne|veut|arrive) pas\b|\bimpossible\b|\bbloque|\bplante/;
+  function preparerQuestion(t) {
+    const n = normaliser(t);
+    let m = mots(n);
+    if (PANNE.test(n)) {
+      m = m.filter(x => !['march', 'fonctionn', 'arriv', 'veut'].includes(x)); m.push(racine('panne'));
+    }
+    return [...new Set(m)];
+  }
+  function chercher(I, question, avecEcran) {
+    const q = preparerQuestion(question);
+    if (!q.length) return [];
+    const vars = q.map(m => variantesMot(I, m)), qn = normaliser(question);
+    const N = I.docs.length, k1 = 1.2, b = 0.75, res = [];
+    for (const d of I.docs) {
+      let s = 0, couverts = 0;
+      vars.forEach(v => {
+        let meilleur = 0;
+        v.forEach((w, x) => {
+          const tf = d.tf.get(x); if (!tf) return;
+          const df = I.df.get(x), idf = Math.log(1 + (N - df + 0.5) / (df + 0.5));
+          meilleur = Math.max(meilleur, w * idf * (tf * (k1 + 1)) / (tf + k1 * (1 - b + b * d.lg / I.moy)));
+        });
+        if (meilleur > 0) { s += meilleur; couverts++; }
+      });
+      if (!s) continue;
+      const couverture = couverts / vars.length;
+      let score = s * (0.4 + 0.6 * couverture) * (d.e.poids || 1);
+      if (d.phrases.some(p => p === qn)) score *= 1.5; else if (d.phrases.some(p => qn.includes(p) || p.includes(qn))) score *= 1.2;
+      if (avecEcran && d.e.montrer && visible(d.e.montrer)) score *= 1.1;   // ce qui est à l'écran passe devant
+      res.push({ e: d.e, score, couverture, nb: vars.length });
+    }
+    return res.sort((x, y) => y.score - x.score);
+  }
+  /* réponse sûre : assez de points, et les mots de la question retrouvés (tous s'il y en a un ou deux, la moitié au-delà) */
+  const sure = r => !!r && r.score >= SEUIL && (r.couverture >= 0.999 || (r.nb >= 3 && r.couverture >= 0.5));
+
+  /* ----- le panneau ----- */
+  function indexPret() { if (!A.index) A.index = indexer(entreesAssistant(), (C.assistant || {}).synonymes); return A.index; }
+  function creerAssistant() {
+    if (document.getElementById('pem-as')) return;
+    const as = typeof C.assistant === 'object' ? C.assistant : {};
+    document.body.classList.add('pem-avec-assistant');
+    const btn = el('button', 'pem-as-btn', '<span aria-hidden="true">💬</span> ' + esc(as.libelle || 'Une question ?'));
+    btn.type = 'button'; btn.id = 'pem-as-btn'; btn.setAttribute('data-tuto', 'assistant');
+    btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'pem-as');
+    const p = el('section', 'pem-as'); p.id = 'pem-as'; p.hidden = true;
+    p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'false'); p.setAttribute('aria-labelledby', 'pem-as-titre');
+    p.innerHTML =
+      '<div class="pem-as-tete"><h2 id="pem-as-titre">' + esc(as.titre || 'Assistant de l’outil') + '</h2>' +
+        '<button type="button" class="pem-as-x" id="pem-as-fermer" aria-label="Fermer l’assistant">×</button>' +
+        '<p>Répond à partir du guide de l’outil, sans connexion : rien ne quitte ce poste. Ce n’est pas une IA, il ne voit pas vos chiffres.</p></div>' +
+      '<div class="pem-as-fil" id="pem-as-fil" role="log" aria-live="polite" aria-relevant="additions"></div>' +
+      '<form class="pem-as-saisie" id="pem-as-form" autocomplete="off"><label for="pem-as-q" class="pem-vh">Votre question</label>' +
+        '<input id="pem-as-q" type="text" maxlength="300" enterkeyhint="send" placeholder="' + esc('Ex. ' + (as.exemple || 'comment enregistrer mon travail ?')) + '">' +
+        '<button type="submit" class="pem-as-envoyer">Envoyer</button></form>';
+    document.body.appendChild(btn); document.body.appendChild(p);
+    Object.assign(A, { panneau: p, fil: p.querySelector('#pem-as-fil'), saisie: p.querySelector('#pem-as-q'), bouton: btn });
+    btn.addEventListener('click', () => (p.hidden ? ouvrirAssistant() : fermerAssistant(true)));
+    p.querySelector('#pem-as-fermer').addEventListener('click', () => fermerAssistant(true));
+    p.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); fermerAssistant(true); } });
+    p.querySelector('#pem-as-form').addEventListener('submit', e => {
+      e.preventDefault(); const q = A.saisie.value.trim(); if (!q) return; A.saisie.value = ''; poser(q);
+    });
+    A.saisie.addEventListener('keydown', e => {      // flèche haut : reprendre la dernière question pour la corriger
+      if (e.key === 'ArrowUp' && !A.saisie.value && A.derniere) { e.preventDefault(); A.saisie.value = A.derniere; }
+    });
+  }
+  function ouvrirAssistant() {
+    if (!A.panneau) return;
+    if (A.panneau.hidden) fermerTout();
+    indexPret();
+    if (!A.fil.childNodes.length) accueillir();
+    A.panneau.hidden = false; A.bouton.setAttribute('aria-expanded', 'true');
+    A.saisie.focus();
+  }
+  function fermerAssistant(rendreFocus) {
+    if (!A.panneau || A.panneau.hidden) return;
+    A.panneau.hidden = true; A.bouton.setAttribute('aria-expanded', 'false');
+    if (rendreFocus) A.bouton.focus({ preventScroll: true });
+  }
+  function bulleAssistant(html) {
+    const b = el('div', 'pem-as-lui', html); A.fil.appendChild(b);
+    const debut = b.previousElementSibling && b.previousElementSibling.classList.contains('pem-as-moi') ? b.previousElementSibling : b;
+    A.fil.scrollTop = Math.max(0, debut.offsetTop - 8);   // le début de la réponse reste visible, même longue
+    return b;
+  }
+  function bouton(zone, libelle, fn, classe) {
+    const b = el('button', 'pem-b' + (classe ? ' ' + classe : '')); b.type = 'button'; b.textContent = libelle;
+    b.addEventListener('click', () => fn(b)); zone.appendChild(b); return b;
+  }
+  function puces(b, items, titre) {                // items : questions (texte) ou réponses déjà trouvées ({ e })
+    if (!items.length) return;
+    const z = el('div', 'pem-as-puces');
+    if (titre) { const t = el('p', 'pem-as-mini'); t.textContent = titre; z.appendChild(t); }
+    items.forEach(x => {
+      const c = el('button', 'pem-as-puce'); c.type = 'button'; c.textContent = typeof x === 'string' ? x : x.e.titre;
+      c.addEventListener('click', () => (typeof x === 'string' ? poser(x) : (bulleMoi(x.e.titre), afficherReponse(x, []))));
+      z.appendChild(c);
+    });
+    b.appendChild(z);
+  }
+  function bulleMoi(t) { const b = el('div', 'pem-as-moi'); b.textContent = t; A.fil.appendChild(b); }
+  function suggestions() {
+    const as = typeof C.assistant === 'object' ? C.assistant : {};
+    const aLEcran = (as.questions || []).filter(x => x.ecran && visible(x.ecran)).map(x => x.q);
+    const base = typeof as.suggestions === 'function' ? as.suggestions() : (as.suggestions || (as.questions || []).map(x => x.q));
+    const liste = [...new Set(aLEcran.concat(base || []))].slice(0, 6);
+    return liste.length ? liste : ['Faire la visite guidée', 'Ouvrir ou imprimer le guide complet', 'Où vont mes données ?'];
+  }
+  function accueillir() {
+    const as = typeof C.assistant === 'object' ? C.assistant : {};
+    puces(bulleAssistant('<p>' + esc(as.bonjour || 'Bonjour ! Posez votre question sur l’outil avec vos mots, ou choisissez un sujet :') + '</p>'), suggestions());
+  }
+  function poser(q) {
+    q = String(q).slice(0, 300); A.derniere = q;
+    bulleMoi(q);
+    const n = normaliser(q), nb = n.split(' ').length;
+    if (/^(bonjour|salut|hello|coucou|bonsoir)\b/.test(n) && nb <= 3) { puces(bulleAssistant('<p>Bonjour ! Que voulez-vous faire dans l’outil ?</p>'), suggestions()); return; }
+    if (/^(merci|super|parfait|top|genial|ok|d accord)\b/.test(n) && nb <= 3) { bulleAssistant('<p>Avec plaisir. Une autre question ? Tapez-la ci-dessous.</p>'); return; }
+    const R = chercher(indexPret(), q, true);
+    if (sure(R[0])) {
+      afficherReponse(R[0], R.slice(1).filter(r => r.score >= R[0].score * 0.55).slice(0, 3));
+    } else if (R[0] && R[0].score >= SEUIL / 2) {
+      puces(bulleAssistant('<p>Je ne suis pas sûr d’avoir compris. Vous cherchez peut-être :</p>'), R.slice(0, 3));
+    } else sansReponse(q, R);
+  }
+  function afficherReponse(r, proches) {
+    const e = r.e, ch = chapitres();
+    const b = bulleAssistant('<p class="pem-as-titre-r">' + esc(e.titre) + '</p>' + (e.r || ''));
+    const act = el('div', 'pem-as-actions');
+    if (e.montrer && document.querySelector(selecteur(e.montrer))) bouton(act, 'Montre-moi', () => montrer(e), 'pri');
+    if (e.action === 'visite') bouton(act, 'Lancer la visite', () => lancerVisite(), 'pri');
+    if (e.action === 'guide') bouton(act, 'Ouvrir le guide', () => ouvrirGuide(0), 'pri');
+    if (e.chapitre != null && ch[e.chapitre] && e.action !== 'guide') bouton(act, 'Lire « ' + texteDe(ch[e.chapitre][0]) + ' »', () => ouvrirGuide(e.chapitre));
+    if (act.childNodes.length) b.appendChild(act);
+    puces(b, proches, 'Questions proches :');
+  }
+  function sansReponse(q, R) {
+    const b = bulleAssistant('<p>Je n’ai pas trouvé de réponse sûre dans le guide.</p><p class="pem-as-mini">Essayez avec d’autres mots, une idée à la fois. Sinon :</p>');
+    const act = el('div', 'pem-as-actions');
+    bouton(act, 'Ouvrir le guide', () => ouvrirGuide(0));
+    if (urlSure(C.signalement)) {
+      const a = el('a', 'pem-b'); a.href = C.signalement; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.textContent = 'Demander au référent'; act.appendChild(a);
+    }
+    bouton(act, 'Copier ma question', x => { if (copier(q)) x.textContent = 'Question copiée'; });
+    b.appendChild(act);
+    if (C.referent) { const p = el('p', 'pem-as-mini'); p.textContent = 'Référent de l’outil : ' + C.referent + '.'; b.appendChild(p); }
+    puces(b, R.slice(0, 3), R.length ? 'Les sujets les plus proches :' : '');
+  }
+  function copier(t) {                              // sans réseau ; repli pour les navigateurs anciens
+    const z = document.createElement('textarea'); z.value = t; z.setAttribute('readonly', '');
+    z.style.position = 'fixed'; z.style.opacity = '0'; document.body.appendChild(z); z.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    z.remove();
+    if (!ok && global.navigator.clipboard) { global.navigator.clipboard.writeText(t).catch(() => {}); ok = true; }
+    A.saisie.focus();
+    return ok;
+  }
+  function montrer(e) {                             // éclaire l'élément sur l'écran, puis revient à l'assistant
+    const etape = C.etapes.find(s => s.cible === e.montrer) || {};
+    lancerVisite([{ cible: e.montrer, titre: esc(e.titre), texte: etape.texte || e.r, avant: etape.avant, marge: etape.marge }], ouvrirAssistant);
+  }
+  function expliquer(code) {                        // pour l'outil : PriseEnMain.assistant.expliquer('E-DEPOT-01')
+    if (!A.panneau) return false;
+    ouvrirAssistant();
+    const d = A.index.docs.find(x => x.e.code === code);
+    if (d) afficherReponse({ e: d.e }, []); else poser(String(code));
+    return !!d;
+  }
+  /* pour les tests : chaque question doit mener à la réponse attendue (attendu null : aucune réponse sûre) */
+  function verifierAssistant(tests) {
+    const I = indexPret(), echecs = [];
+    (tests || []).forEach(t => {
+      const r = chercher(I, t.question, false)[0], ok = sure(r);
+      const reussi = t.attendu == null ? !ok : ok && normaliser(r.e.titre).includes(normaliser(t.attendu));
+      if (!reussi) echecs.push({ question: t.question, attendu: t.attendu, obtenu: ok ? r.e.titre : null, score: r ? Math.round(r.score * 100) / 100 : 0 });
+    });
+    return { total: (tests || []).length, echecs };
+  }
+
   /* ---------- 5. bouton et démarrage ---------- */
   function creerBouton() {
     if (document.querySelector('[data-tuto="aide"]')) return;
@@ -327,10 +676,33 @@
     b.appendChild(fermer);
     document.body.insertBefore(b, document.body.firstChild);
   }
+  /* Ouverture automatique : l'accueil une seule fois, à la toute première utilisation ; puis, après une mise à jour,
+     l'encadré des nouveautés une seule fois. Si le navigateur ne peut rien retenir, rien ne s'ouvre seul
+     (sinon l'accueil reviendrait à chaque lancement) : le bouton « ? Prise en main » reste toujours là. */
+  /* Barèmes, taux, plafonds datés : parametres: { valablesJusquAu: 'AAAA-MM-JJ', libelle: 'barèmes 2026' }.
+     Passé la date, un bandeau prévient à chaque lancement que les résultats peuvent être faux (rien n'est retenu). */
+  function avertirParametres() {
+    const P = C.parametres || {}, fin = new Date((P.valablesJusquAu || '') + 'T23:59:59');
+    if (isNaN(fin) || new Date() <= fin) return;
+    const b = document.createElement('div');
+    b.className = 'pem-perime pem-bareme'; b.setAttribute('role', 'alert');
+    const t = document.createElement('span');
+    t.textContent = 'Attention : ' + (P.libelle || 'les barèmes de cet outil') + ' étai' + (/^les\b|s$/i.test(P.libelle || 'les') ? 'ent' : 't') +
+      ' valable' + (/^les\b|s$/i.test(P.libelle || 'les') ? 's' : '') + ' jusqu’au ' + fin.toLocaleDateString('fr-FR') +
+      '. Les résultats peuvent être faux : ne les diffusez pas et prévenez ' + (C.referent ? 'le référent (' + C.referent + ')' : 'le référent') + '.';
+    b.appendChild(t);
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Masquer';
+    x.addEventListener('click', () => b.remove()); b.appendChild(x);
+    document.body.insertBefore(b, document.body.firstChild);
+  }
   function demarrer() {
     creerBouton();
+    if (C.assistant) creerAssistant();
     avertirPeremption();
-    if (!lsGet(cleVu())) { setTimeout(() => ouvrirAccueil(true), 300); return; }
+    avertirParametres();
+    if (C.accueilAuto === false || !memoireDisponible()) return;
+    if (!lsGet(cleVu()) && !lsGet(cleVuAncienne())) { setTimeout(() => ouvrirAccueil(true), 300); return; }
+    lsSet(cleVu(), '1');
     if (lsGet(cleVersion()) !== C.version) setTimeout(ouvrirNouveautes, 300);
   }
   function verifierCibles() {                      // pour les tests : cibles introuvables dans la page
@@ -344,7 +716,14 @@
   }
 
   global.PriseEnMain = {
-    init, ouvrirAccueil: () => ouvrirAccueil(false), lancerVisite, ouvrirGuide, verifierCibles,
-    etat: () => ({ module: MODULE, etape: T.couche ? T.i : null, etapes: T.etapes.length }),
+    init, ouvrirAccueil: () => ouvrirAccueil(false), lancerVisite: () => lancerVisite(), ouvrirGuide, verifierCibles,
+    etat: () => ({ module: MODULE, etape: T.couche ? T.i : null, etapes: T.etapes.length, assistant: !!A.panneau }),
+    assistant: {
+      ouvrir: ouvrirAssistant, fermer: () => fermerAssistant(true), expliquer, verifier: verifierAssistant,
+      poser: q => { ouvrirAssistant(); if (A.panneau) poser(q); },
+      chercher: q => chercher(indexPret(), q, false).slice(0, 5).map(r => ({ titre: r.e.titre, source: r.e.source, score: Math.round(r.score * 100) / 100, couverture: r.couverture, sure: sure(r) })),
+      sujets: () => indexPret().docs.length,
+    },
+    outils: { normaliser, mots, indexer, chercher, sure },   // réutilisés par l'assistant du support (skill d'entretien)
   };
 })(window);

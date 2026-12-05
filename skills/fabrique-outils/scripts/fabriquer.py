@@ -52,6 +52,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import unicodedata
 import zipfile
 
 for _flux in (sys.stdout, sys.stderr):          # consoles Windows : toujours écrire en UTF-8
@@ -76,11 +78,11 @@ MODULE_PRISE_EN_MAIN = {'prise-en-main.js'}
 OBLIGATOIRES = ['README.md', 'SPEC.md', 'CHANGELOG.md', 'VERSION', '.gitignore', 'reseau-autorise.txt',
                 'docs/grille-vigilance.md', 'docs/recette.md', 'docs/composants.md', 'docs/derogations.md',
                 'docs/perimetre.md', 'docs/exploitation.md', 'docs/fiche-dsi.md']
-OBLIGATOIRES_B = ['deploy/.env.exemple', 'deploy/procedure-installation.md']
+OBLIGATOIRES_B = ['deploy/.env.exemple', 'deploy/procedure-installation.md', 'deploy/playbook_retour.yaml']
 # Niveau « partagé » : un HTML utilisé par quelques collègues. Socle minimal pour tous, le reste vient avec le niveau durable.
 OBLIGATOIRES_PARTAGE = ['README.md', 'SPEC.md', 'CHANGELOG.md', 'VERSION', '.gitignore', 'reseau-autorise.txt', 'docs/partage.md']
 NIVEAU_PARTAGE = 'partagé'
-VERSION_CONTROLE = '1.2'   # version de ce contrôle : la revue des outils repère les dossiers qui en embarquent une ancienne
+VERSION_CONTROLE = '1.4'   # version de ce contrôle : la revue des outils repère les dossiers qui en embarquent une ancienne
 FICHIERS_DE_SURETE = {'README.md', 'VERSION', '.gitignore', 'reseau-autorise.txt'}   # sans eux, les contrôles de sûreté ne peuvent pas tourner
 NIVEAU_DURABLE = 'durable'
 
@@ -127,6 +129,8 @@ class Contexte:
     _est_texte: dict[Chemin, bool] = dataclasses.field(default_factory=dict)
     _hotes: set[str] | None = None
     lignes_longues: dict[str, set[str]] = dataclasses.field(default_factory=dict)
+    inventaire: dict | None = None          # non-régression : ce que contient la version en cours
+    duree_tests: float | None = None        # secondes, pour repérer un ralentissement
 
     def texte(self, chemin: Chemin) -> str | None:
         """Contenu d'un fichier texte, lu une seule fois ; None s'il est absent.
@@ -501,7 +505,9 @@ def controle_tests(ctx: Contexte) -> None:
             ctx.exiger('Aucun test exécutable dans tests/ (attendus : test_*.py, *.test.js, test_*.js ou essai_*.js)')
         return
     journal: list[str] = []
+    debut = time.monotonic()
     reussis = sum(lancer_un_test(ctx, commande, journal) for commande in commandes)
+    ctx.duree_tests = time.monotonic() - debut
     (ctx.racine / 'dist').mkdir(exist_ok=True)
     (ctx.racine / 'dist' / 'tests-sortie.txt').write_text('\n'.join(journal), encoding='utf-8')
     if reussis == len(commandes):
@@ -736,6 +742,7 @@ def controle_code(ctx: Contexte) -> None:
 RE_EXEMPTION = {
     'nosec': (re.compile(r'\bnosec\b(?!ret)\s*:\s*(\S.{4,})'), re.compile(r'\bnosec\b(?!ret)')),
     'nosecret': (re.compile(r'\bnosecret\b\s*:\s*(\S.{4,})'), re.compile(r'\bnosecret\b')),
+    'nodate': (re.compile(r'\bnodate\b\s*:\s*(\S.{4,})'), re.compile(r'\bnodate\b')),
 }
 
 
@@ -2013,6 +2020,625 @@ def preparer(options: argparse.Namespace) -> Contexte:
     return ctx
 
 
+# ================================================================ accessibilité (RGAA)
+# La loi (art. 47 de la loi du 11 février 2005) vise aussi les outils internes : intranet, extranet, progiciels.
+# Ce contrôle lit le code ; il ne remplace pas un audit. Sans audit, la seule mention exacte est « non conforme ».
+MENTION_ACCESSIBILITE = re.compile(r'(?i)Accessibilité\s*:\s*(non|partiellement|totalement)\s+conforme')
+FICHE_ACCESSIBILITE = 'docs/accessibilite.md'
+EXT_PAGES = {'.html', '.htm', '.xhtml'}
+EXT_INTERFACE = EXT_PAGES | {'.js', '.mjs', '.cjs', '.ts', '.jsx', '.tsx', '.vue', '.svelte'}
+RE_IMAGE = re.compile(r'(?is)<img\b[^>]*>')
+RE_CHAMP = re.compile(r'(?is)<(input|select|textarea)\b[^>]*>')
+RE_CADRE = re.compile(r'(?is)<iframe\b[^>]*>')
+RE_BOUTON = re.compile(r'(?is)<(button|a)\b([^>]*)>(.*?)</\1\s*>')
+RE_ETIQUETTE = re.compile(r'(?is)<label\b[^>]*>.*?</label\s*>')
+RE_CLIC_INERTE = re.compile(r'(?is)<(div|span|td|tr|li|p|img|section|article)\b[^>]*\bonclick\s*=[^>]*>')
+RE_ZOOM_BLOQUE = re.compile(r'(?is)<meta\b[^>]*name\s*=\s*["\']viewport["\'][^>]*(?:user-scalable\s*=\s*(?:no|0)|maximum-scale\s*=\s*1(?:\.0)?\b)')
+RE_TABINDEX_POSITIF = re.compile(r'(?i)\btabindex\s*=\s*["\'{]?[1-9]')
+RE_CONTOUR_RETIRE = re.compile(r'(?i)outline\s*:\s*(?:none|0)\b')
+RE_CONTOUR_REMPLACE = re.compile(r'(?is):focus(?:-visible|-within)?[^{}]*\{[^}]*(?:outline|box-shadow|border)[^}]*\}')
+NOM_LISIBLE = re.compile(r'(?i)\b(?:aria-label|aria-labelledby|title)\s*=\s*(?:["\'][^"\']*\S[^"\']*["\']|\{)')
+TYPES_SANS_ETIQUETTE = {'hidden', 'submit', 'button', 'reset', 'image'}
+BLOC_MENTION = ('<footer><details><summary>Accessibilité : non conforme</summary><p>Cet outil n\'a pas fait l\'objet d\'un audit '
+                'd\'accessibilité.</p></details></footer>')
+
+
+def attribut(balise: str, nom: str) -> str | None:
+    """Valeur d'un attribut d'une balise, ou None s'il est absent."""
+    trouve = re.search(r'(?is)\b' + nom + r'\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))', balise)
+    return None if not trouve else next(valeur for valeur in trouve.groups() if valeur is not None)
+
+
+def champs_sans_etiquette(texte: str) -> list[int]:
+    """Positions des champs de saisie qu'un lecteur d'écran annoncerait sans dire à quoi ils servent."""
+    etiquettes = [(m.start(), m.end()) for m in RE_ETIQUETTE.finditer(texte)]
+    positions = []
+    for champ in RE_CHAMP.finditer(texte):
+        balise = champ.group(0)
+        genre = (attribut(balise, 'type') or '').lower()
+        if genre in TYPES_SANS_ETIQUETTE or re.search(r'(?i)\shidden\b', balise) or NOM_LISIBLE.search(balise):
+            continue
+        identifiant = attribut(balise, 'id')
+        if identifiant and re.search(r'(?is)<label\b[^>]*\b(?:for|htmlFor)\s*=\s*["\']?' + re.escape(identifiant) + r'(?=["\'\s>])', texte):
+            continue
+        if not any(debut < champ.start() < fin for debut, fin in etiquettes):
+            positions.append(champ.start())
+    return positions
+
+
+def boutons_sans_nom(texte: str) -> list[int]:
+    """Positions des boutons et des liens qui n'ont ni texte ni nom lisible (un bouton fait d'une seule icône, par exemple)."""
+    positions = []
+    for bouton in RE_BOUTON.finditer(texte):
+        nom, attributs, contenu = bouton.group(1).lower(), bouton.group(2), bouton.group(3)
+        if nom == 'a' and not re.search(r'(?i)\bhref\s*=', attributs):
+            continue
+        visible = re.sub(r'(?s)<[^>]+>', '', contenu).replace('&nbsp;', ' ').strip()
+        dans_contenu = re.search(r'(?is)<img\b[^>]*\balt\s*=\s*["\'][^"\']*\S|aria-label\s*=|<title\b', contenu)
+        if not (visible or NOM_LISIBLE.search(attributs) or dans_contenu):
+            positions.append(bouton.start())
+    return positions
+
+
+MOTIFS_ACCESSIBILITE = (
+    (RE_ZOOM_BLOQUE, 'zoom bloqué : retirer user-scalable=no et maximum-scale=1'),
+    (RE_TABINDEX_POSITIF, 'tabindex positif : il casse l\'ordre de parcours au clavier, utiliser 0 ou -1'),
+    (re.compile(r'(?i)<(?:marquee|blink)\b'), 'texte défilant ou clignotant : à retirer'),
+)
+
+
+def defauts_de_balises(texte: str) -> list[tuple[int, str]]:
+    """Défauts repérables balise par balise, avec leur position dans le texte."""
+    defauts = [(m.start(), 'image sans texte de remplacement : ajouter alt="…" (alt="" si l\'image est décorative)')
+               for m in RE_IMAGE.finditer(texte) if not re.search(r'(?i)\salt\b|aria-hidden\s*=\s*["\']true', m.group(0))]
+    defauts += [(p, 'champ de saisie sans étiquette : ajouter <label for="…">, ou aria-label') for p in champs_sans_etiquette(texte)]
+    defauts += [(p, 'bouton ou lien sans nom lisible : mettre un texte, ou aria-label="…"') for p in boutons_sans_nom(texte)]
+    defauts += [(m.start(), 'élément cliquable inutilisable au clavier : utiliser <button>') for m in RE_CLIC_INERTE.finditer(texte)
+                if not (re.search(r'(?i)\brole\s*=', m.group(0)) and re.search(r'(?i)\btabindex\s*=', m.group(0)))]
+    defauts += [(m.start(), 'cadre sans titre : ajouter title="…" à <iframe>') for m in RE_CADRE.finditer(texte)
+                if not re.search(r'(?i)\btitle\s*=', m.group(0))]
+    for motif, message in MOTIFS_ACCESSIBILITE:
+        defauts += [(m.start(), message) for m in motif.finditer(texte)]
+    return defauts
+
+
+def conseils_accessibilite(texte: str, page_entiere: bool) -> list[str]:
+    """Points que la lecture du code ne peut pas trancher : à vérifier par une personne."""
+    conseils = []
+    if page_entiere and not re.search(r'(?i)<h1\b', texte):
+        conseils.append('pas de titre principal (<h1>)')
+    if re.search(r'(?i)<table\b', texte) and not re.search(r'(?i)<th\b', texte):
+        conseils.append('tableau sans cellules d\'en-tête (<th>)')
+    if RE_CONTOUR_RETIRE.search(texte) and not RE_CONTOUR_REMPLACE.search(texte):
+        conseils.append('contour de focus retiré (outline: none) sans remplacement visible')
+    if re.search(r'(?is)<(?:video|audio)\b[^>]*\bautoplay\b', texte):
+        conseils.append('son ou vidéo qui démarre seul')
+    return conseils
+
+
+def defauts_accessibilite(texte: str, page_entiere: bool) -> tuple[list[tuple[int, str]], list[str]]:
+    """Ce que la lecture du code repère : (défauts à corriger, avec leur position ; conseils)."""
+    defauts = defauts_de_balises(texte)
+    if page_entiere:
+        racine = re.search(r'(?is)<html\b[^>]*>', texte)
+        if racine and not re.search(r'(?i)\blang\s*=\s*["\']?[a-z]', racine.group(0)):
+            defauts.append((racine.start(), 'langue de la page non indiquée : <html lang="fr">'))
+        if not re.search(r'(?is)<title\b[^>]*>\s*[^<\s]', texte):
+            defauts.append((0, 'page sans titre : ajouter <title>…</title>'))
+    return defauts, conseils_accessibilite(texte, page_entiere)
+
+
+def audit_accessibilite(ctx: Contexte) -> int | None:
+    """Taux de conformité d'un audit RGAA daté, noté dans docs/accessibilite.md ; None s'il n'y en a pas."""
+    fiche = ctx.texte(ctx.racine / FICHE_ACCESSIBILITE) or ''
+    date = re.search(r'(?im)^[\s*-]*Date de l.audit\s*:\s*\d{1,2}/\d{1,2}/\d{4}', fiche)
+    taux = re.search(r'(?im)^[\s*-]*Taux de conformité\s*:\s*(\d{1,3})\s*%', fiche)
+    return int(taux.group(1)) if date and taux else None
+
+
+def controle_mention_accessibilite(ctx: Contexte, pages: list[Chemin], interfaces: list[Chemin], signaler) -> bool:
+    """La mention exigée par la loi : présente sur chaque page, et « non conforme » tant qu'aucun audit ne dit mieux.
+
+    Sans page entière, on la cherche dans le code de l'interface ; un programme installé (format C) la porte dans « À propos ».
+    Un outil sans aucune interface (un traitement lancé par le serveur) n'a pas de mention à afficher.
+    """
+    textes = {ctx.rel(p): ctx.texte(p) or '' for p in pages}
+    sources = interfaces or (ctx.fichiers_code(EXT_PYTHON) if ctx.format == 'C' else [])
+    if not pages and sources:
+        textes = {'le code de l\'interface': '\n'.join(ctx.texte(p) or '' for p in sources)}
+    sans = [ou for ou, texte in textes.items() if not MENTION_ACCESSIBILITE.search(texte)]
+    if sans:
+        signaler(f'Mention d\'accessibilité absente — {", ".join(sans[:4])} : la loi demande qu\'elle soit clairement visible. Sans audit, '
+                 f'la seule mention exacte est « Accessibilité : non conforme ». Coller en bas de page le bloc de {FICHE_ACCESSIBILITE}, '
+                 f'par exemple : {BLOC_MENTION}')
+    etats = {m.group(1).lower() for texte in textes.values() for m in MENTION_ACCESSIBILITE.finditer(texte)}
+    taux = audit_accessibilite(ctx)
+    for etat, minimum in (('partiellement', 50), ('totalement', 100)):
+        if etat in etats and (taux is None or taux < minimum):
+            ctx.bilan.erreur(f'Mention « Accessibilité : {etat} conforme » sans audit qui la justifie : noter dans {FICHE_ACCESSIBILITE} la date '
+                             f'de l\'audit et un taux de conformité d\'au moins {minimum} %, ou revenir à « non conforme »')
+            return False
+    if not (ctx.racine / FICHE_ACCESSIBILITE).exists():
+        signaler(f'{FICHE_ACCESSIBILITE} manquant : c\'est la déclaration d\'accessibilité de l\'outil (état, moyen de signaler une '
+                 'difficulté, test de cinq minutes). Le recréer avec remettre_a_niveau.py de la skill d\'entretien')
+        return False
+    return not sans
+
+
+def controle_accessibilite(ctx: Contexte) -> None:
+    """Tout outil, même petit, doit être utilisable par une personne handicapée, et dire où il en est.
+
+    Bloquant dès qu'un paquet est fabriqué, à tous les niveaux ; simple alerte en brouillon.
+    """
+    signaler = ctx.bilan.alerte if ctx.brouillon else ctx.bilan.erreur
+    interfaces = ctx.fichiers_code(EXT_INTERFACE)
+    pages, trouves, conseils = [], [], set()
+    for p in interfaces:
+        texte = '\n'.join('' if len(ligne) > LIGNE_MINIFIEE else ligne for ligne in (ctx.texte(p) or '').splitlines())
+        entiere = p.suffix.lower() in EXT_PAGES and re.search(r'(?i)<html\b', texte) is not None
+        if entiere:
+            pages.append(p)
+        defauts, avis = defauts_accessibilite(texte, entiere)
+        trouves += [f'{ctx.rel(p)}:{texte.count(chr(10), 0, position) + 1} : {message}' for position, message in defauts]
+        conseils |= {f'{avis_} ({ctx.rel(p)})' for avis_ in avis}
+    for trouve in trouves[:12]:
+        signaler('Accessibilité — ' + trouve)
+    if len(trouves) > 12:
+        signaler(f'Accessibilité : {len(trouves) - 12} autre(s) défaut(s) du même genre')
+    for conseil in sorted(conseils)[:6]:
+        ctx.bilan.alerte('Accessibilité — à vérifier : ' + conseil)
+    mention = controle_mention_accessibilite(ctx, pages, interfaces, signaler)
+    if mention and not trouves:
+        ctx.bilan.reussi('Accessibilité : mention affichée, aucun défaut repéré par la lecture du code'
+                         + (f' ({len(pages)} page(s))' if pages else ''))
+    ctx.bilan.non_teste('Accessibilité : la lecture du code ne vérifie ni les contrastes, ni l\'usage au clavier, ni le lecteur d\'écran ; '
+                        f'faire le test de cinq minutes de {FICHE_ACCESSIBILITE}. Seul un audit RGAA permet une autre mention que « non conforme »')
+
+
+# ================================================================ non-régression
+# Ce qui existait à la version précédente et disparaît sans être annoncé au CHANGELOG est une régression probable.
+# L'inventaire est écrit dans build/inventaire.json à chaque paquet fabriqué ; la version suivante y est comparée.
+INVENTAIRE = 'build/inventaire.json'
+REFERENCES = 'tests/reference'
+RE_FONCTION_JS = re.compile(r'\bfunction\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(|\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*'
+                            r'(?:async\s+)?(?:function\b|\([^()]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)')
+RE_ID_HTML = re.compile(r'''\bid\s*=\s*["']([A-Za-z][\w:-]*)["']''')
+RE_DATA_TUTO = re.compile(r'''\bdata-tuto\s*=\s*["']([^"'<>{}$]+)["']''')
+RE_TEST_JS = re.compile(r'''\b(?:test|it)\s*\(\s*(["'`])(.+?)\1''')
+RE_BLOC_MODULE = re.compile(r'(?is)<(script|style)\b[^>]*data-module="prise-en-main"[^>]*>.*?</\1\s*>')
+STRICTS = ('tests', 'questions d’essai', 'règles', 'réponses du support', 'questions de l’assistant')
+PART_REECRITURE = 0.2          # plus d'un cinquième des fonctions ou des éléments d'écran disparus d'un coup : réécriture probable
+CROISSANCE_MAX = 1.5           # +50 % de taille du code ou de durée des tests : à regarder
+
+
+def texte_sans_module(ctx: Contexte, p: Chemin) -> str:
+    """Texte d'un fichier sans le module de prise en main intégré (il évolue de son côté, avec sa propre version)."""
+    return RE_BLOC_MODULE.sub('', ctx.texte(p) or '')
+
+
+def code_de_l_outil(ctx: Contexte) -> list[Chemin]:
+    return [p for p in ctx.fichiers_code(EXT_PYTHON | EXT_WEB | EXT_PHP) if p.name not in MODULE_PRISE_EN_MAIN]
+
+
+def fonctions_python(texte: str) -> set[str]:
+    try:
+        arbre = ast.parse(texte)
+    except (SyntaxError, ValueError):
+        return set()
+    noms: set[str] = set()
+    for noeud in arbre.body:
+        if isinstance(noeud, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            noms.add(noeud.name)
+        if isinstance(noeud, ast.ClassDef):
+            noms |= {f'{noeud.name}.{f.name}' for f in noeud.body if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    return noms
+
+
+def inventorier_code(ctx: Contexte) -> tuple[set[str], set[str]]:
+    fonctions: set[str] = set()
+    ecrans: set[str] = set()
+    for p in code_de_l_outil(ctx):
+        texte = texte_sans_module(ctx, p)
+        if p.suffix.lower() in EXT_PYTHON:
+            fonctions |= fonctions_python(texte)
+        else:
+            fonctions |= {a or b for a, b in RE_FONCTION_JS.findall(texte)}
+        if p.suffix.lower() in EXT_PAGES:
+            ecrans |= {'#' + i for i in RE_ID_HTML.findall(texte)}
+        ecrans |= {'data-tuto=' + t for t in RE_DATA_TUTO.findall(texte)}
+    return fonctions, ecrans
+
+
+def inventorier_tests(ctx: Contexte) -> set[str]:
+    noms: set[str] = set()
+    for p in ctx.fichiers('tests', EXT_PYTHON | EXT_WEB):
+        texte = ctx.texte(p) or ''
+        if p.suffix.lower() in EXT_PYTHON:
+            noms |= {f for f in fonctions_python(texte) if f.split('.')[-1].startswith('test')}
+        else:
+            noms |= {m[1] for m in RE_TEST_JS.findall(texte)}
+            noms |= {n for n in (a or b for a, b in RE_FONCTION_JS.findall(texte)) if n.startswith(('test', 'essai'))}
+    return noms
+
+
+def regles_spec(ctx: Contexte) -> set[str]:
+    return {m.group(1) for m in RE_RG_DEF.finditer(ctx.texte(ctx.racine / 'SPEC.md') or '') if 'supprimée' not in m.group(2).lower()}
+
+
+def fichiers_reference(ctx: Contexte) -> list[Chemin]:
+    base = ctx.racine / REFERENCES
+    if not base.exists():
+        return []
+    return [p for p in sorted(base.rglob('*')) if p.is_file() and not p.name.upper().startswith(('LISEZMOI', 'README'))]
+
+
+def taille_code(ctx: Contexte) -> int:
+    return sum(len(texte_sans_module(ctx, p).encode('utf-8')) for p in code_de_l_outil(ctx))
+
+
+def inventaire(ctx: Contexte) -> dict:
+    fonctions, ecrans = inventorier_code(ctx)
+    return {
+        'version': ctx.version, 'date': ctx.aujourdhui.isoformat(), 'controle': VERSION_CONTROLE,
+        'elements': {
+            'fonctions': sorted(fonctions), 'éléments d’écran': sorted(ecrans), 'règles': sorted(regles_spec(ctx)),
+            'tests': sorted(inventorier_tests(ctx)), 'questions d’essai': sorted(q for q, _ in questions_essai(ctx)),
+            'réponses du support': sorted(e['titre'] for e in entrees_support(ctx)),
+            'questions de l’assistant': sorted(questions_assistant(ctx)),
+        },
+        'references': {ctx.rel(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in fichiers_reference(ctx)},
+        'taille': taille_code(ctx),
+        'duree_tests': round(ctx.duree_tests, 2) if ctx.duree_tests is not None else None,
+    }
+
+
+def lire_inventaire(ctx: Contexte) -> dict | None:
+    try:
+        donnees = json.loads(ctx.texte(ctx.racine / INVENTAIRE) or '')
+    except json.JSONDecodeError:
+        return None
+    return donnees if isinstance(donnees, dict) and isinstance(donnees.get('elements'), dict) else None
+
+
+def base_de_comparaison(ctx: Contexte) -> dict | None:
+    """Inventaire de la version précédente (même si l'on refabrique plusieurs fois la version en cours)."""
+    precedent = lire_inventaire(ctx)
+    if precedent and precedent.get('version') == ctx.version:
+        return precedent.get('precedente')
+    return precedent
+
+
+def section_changelog(ctx: Contexte) -> str:
+    m = re.search(r'(?ms)^##\s*\[?\d+\.\d+\.\d+.*?(?=^##\s*\[?\d+\.\d+\.\d+|\Z)', ctx.texte(ctx.racine / 'CHANGELOG.md') or '')
+    return m.group(0) if m else ''
+
+
+def simplifier(texte: str) -> str:
+    return re.sub(r'\s+', ' ', str(texte).lower().replace('’', "'")).strip()
+
+
+def annonce(nom: str, texte_annonce: str) -> bool:
+    return re.search(r'(?<![\w])' + re.escape(simplifier(nom)) + r'(?![\w])', texte_annonce) is not None
+
+
+def disparitions(ctx: Contexte, base: dict, actuel: dict, texte_annonce: str) -> bool:
+    signaler = ctx.bilan.alerte if ctx.brouillon else ctx.bilan.erreur
+    rien = True
+    for categorie, avant in base.get('elements', {}).items():
+        maintenant = set(actuel['elements'].get(categorie, []))
+        partis = [x for x in avant if x not in maintenant]
+        muets = [x for x in partis if not annonce(x, texte_annonce)]
+        if not muets:
+            continue
+        rien = False
+        liste = ', '.join(muets[:6]) + (f' et {len(muets) - 6} autre(s)' if len(muets) > 6 else '')
+        if categorie in STRICTS:
+            signaler(f'Non-régression — {categorie} présents en {base["version"]}, disparus sans être annoncés : {liste}. '
+                     f'Les rétablir, ou écrire leur retrait dans la section {ctx.version} du CHANGELOG')
+        elif avant and len(partis) / len(avant) > PART_REECRITURE:
+            signaler(f'Non-régression — {len(partis)} {categorie} sur {len(avant)} ont disparu depuis la {base["version"]} : '
+                     f'réécriture probable (règle « modifier, jamais réécrire »). Non annoncés : {liste}')
+        else:
+            ctx.bilan.alerte(f'Non-régression — {categorie} disparus depuis la {base["version"]} sans mention au CHANGELOG : {liste}')
+    return rien
+
+
+def references_modifiees(ctx: Contexte, base: dict, actuel: dict, texte_annonce: str) -> bool:
+    avant, maintenant = base.get('references', {}), actuel['references']
+    touches = [f for f, h in avant.items() if maintenant.get(f) != h]
+    muets = [f for f in touches if not annonce(pathlib.PurePosixPath(f).name, texte_annonce) and not annonce(f, texte_annonce)]
+    if muets:
+        (ctx.bilan.alerte if ctx.brouillon else ctx.bilan.erreur)(
+            f'Non-régression — résultat de référence modifié ou retiré sans être annoncé au CHANGELOG : {", ".join(muets[:5])}. '
+            'Une sortie qui change est un changement de comportement : le dire (et pourquoi), ou rétablir le code')
+    return not muets
+
+
+def croissance(ctx: Contexte, base: dict, actuel: dict) -> None:
+    mesures = (('Taille du code', base.get('taille'), actuel['taille'], ' octets', 0),
+               ('Durée des tests', base.get('duree_tests'), actuel['duree_tests'], ' s', 1))
+    for quoi, avant, maintenant, unite, plancher in mesures:
+        if avant and maintenant and maintenant > avant * CROISSANCE_MAX and maintenant > plancher:
+            ctx.bilan.alerte(f'{quoi} : +{round((maintenant / avant - 1) * 100)} % depuis la {base["version"]} ({avant} → {maintenant}{unite}) : '
+                             'vérifier que ce n\'est pas un effet de bord (boucle, copie, dépendance embarquée)')
+
+
+def controle_non_regression(ctx: Contexte) -> None:
+    if not ctx.version:
+        return
+    ctx.inventaire = inventaire(ctx)
+    if ctx.niveau == NIVEAU_DURABLE and not fichiers_reference(ctx) and ctx.format != 'D':
+        ctx.bilan.alerte(f'Pas de jeu de référence ({REFERENCES}/) : quelques entrées fictives et la sortie attendue, comparées par un test '
+                         'à chaque version, repèrent un changement de résultat que personne n\'a voulu')
+    base = base_de_comparaison(ctx)
+    if base is None:
+        ctx.bilan.reussi('Non-régression : premier inventaire (fonctions, écrans, règles, tests, réponses) ; la version suivante y sera comparée')
+        return
+    texte_annonce = simplifier(section_changelog(ctx))
+    if disparitions(ctx, base, ctx.inventaire, texte_annonce) & references_modifiees(ctx, base, ctx.inventaire, texte_annonce):
+        ctx.bilan.reussi(f'Non-régression : rien n\'a disparu ni changé de résultat sans être annoncé depuis la {base["version"]}')
+    croissance(ctx, base, ctx.inventaire)
+
+
+def ecrire_inventaire(ctx: Contexte) -> None:
+    """Écrit l'inventaire de la version livrée ; garde celui de la version d'avant pour les refabrications de la même version."""
+    if not ctx.inventaire:
+        return
+    precedent = lire_inventaire(ctx)
+    if precedent and precedent.get('version') != ctx.version:
+        precedent.pop('precedente', None)
+        ctx.inventaire['precedente'] = precedent
+    elif precedent:
+        ctx.inventaire['precedente'] = precedent.get('precedente')
+    (ctx.racine / 'build').mkdir(exist_ok=True)
+    (ctx.racine / INVENTAIRE).write_text(json.dumps(ctx.inventaire, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    ctx.oublier(ctx.racine / INVENTAIRE)
+
+
+# ================================================================ dates : années en dur, bornes, barèmes datés
+RE_ANNEE_EN_DUR = re.compile(r'(?<![\w.])20[2-4]\d(?![\w.])')
+RE_LIGNE_SANS_ANNEE = re.compile(r'(?i)version|copyright|©|licen[cs]e|valables?\s*_?\s*jusqu|valables?jusquau|dateVersion')
+RE_GERE_DATES = re.compile(r'new Date\(|Date\.now\(|\bdatetime\b|\bdate\.today\(|strptime|strftime|toLocaleDate|Intl\.DateTimeFormat|'
+                           r'\bdayjs\b|\bmoment\(|date_default_timezone|\bDateTime\b|\bdate\(\s*["\'][dmYy]')
+RE_GERE_HEURES = re.compile(r'getHours|setHours|%H|\bhours?\b|timezone|tzinfo|zoneinfo|toLocaleTimeString|getTimezoneOffset')
+BORNES_DATES = (
+    ('passage d’année (31/12 → 01/01)', re.compile(r'(?i)12-31|31/12|31\.12|\(\s*\d{4}\s*,\s*12\s*,\s*31|passage d.ann[ée]e|nouvel an')),
+    ('29 février', re.compile(r'(?i)02-29|29/02|29\.02|\(\s*\d{4}\s*,\s*2\s*,\s*29|bissextile')),
+    ('fin de mois (30 et 31)', re.compile(r'(?i)-(?:04|06|09|11)-30|-(?:01|03|05|07|08|10|12)-31|30/(?:04|06|09|11)|31/(?:01|03|05|07|08|10)|fin de mois')),
+)
+BORNE_HEURE = ('changement d’heure (fin mars, fin octobre)', re.compile(r'(?i)changement d.heure|heure d.[ée]t[ée]|\bDST\b|-03-(?:2[5-9]|3[01])|-10-(?:2[5-9]|3[01])'))
+RE_VALABLE = re.compile(r'''(?i)valables?\s+jusqu['’]?\s*(?:au|à)\s*:?\s*\**\s*(\d{4}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4})'''
+                        r'''|valables?_?jusqu_?au["']?\s*[:=]\s*["'](\d{4}-\d{2}-\d{2})''')
+RE_BAREME = re.compile(r'(?i)\bbar[èe]mes?\b|\btaux\b|\bplafonds?\b|\btarifs?\b|\bseuils?\b|\bSMIC\b|point d.indice')
+PREAVIS_BAREME = 60
+
+
+def annees_en_dur(ctx: Contexte, textes: dict[Chemin, str]) -> None:
+    endroits = []
+    for p, texte in textes.items():
+        for numero, ligne in enumerate(texte.splitlines(), 1):
+            if len(ligne) >= LIGNE_MINIFIEE or not RE_ANNEE_EN_DUR.search(ligne) or RE_LIGNE_SANS_ANNEE.search(ligne) or est_commentaire(p, ligne):
+                continue
+            if not exemptee(ctx, p, numero, ligne, 'nodate'):
+                endroits.append(f'{ctx.rel(p)}:{numero}')
+    if endroits:
+        ctx.bilan.alerte(f'Année écrite en dur dans le code ({len(endroits)} endroit(s), dont {", ".join(endroits[:4])}) : '
+                         'la calculer, ou la mettre dans un paramètre daté « valable jusqu\'au » (sinon écrire « nodate : la raison » sur la ligne)')
+
+
+def bornes_testees(ctx: Contexte, heures: bool) -> None:
+    tests = contenu_sans_doc(ctx, 'tests')
+    bornes = BORNES_DATES + ((BORNE_HEURE,) if heures else ())
+    manquantes = [nom for nom, motif in bornes if not motif.search(tests)]
+    if manquantes:
+        ctx.exiger('L\'outil calcule avec des dates mais aucun test ne couvre : ' + ', '.join(manquantes)
+                   + ' (cas classiques de panne au changement d\'année ou de mois)')
+    else:
+        ctx.bilan.reussi('Dates : les tests couvrent le passage d\'année, le 29 février et les fins de mois' + (' et le changement d\'heure' if heures else ''))
+
+
+def parametres_dates(ctx: Contexte, textes: dict[Chemin, str]) -> None:
+    signaler = ctx.bilan.alerte if ctx.brouillon else ctx.bilan.erreur
+    trouves = []
+    for p in ctx.fichiers():
+        for m in RE_VALABLE.finditer(ctx.texte(p) or ''):
+            jour = lire_date(m.group(1) or m.group(2))
+            if jour:
+                trouves.append((ctx.rel(p), jour))
+    for fichier, jour in trouves:
+        if jour < ctx.aujourdhui:
+            signaler(f'Barème ou paramètre périmé : valable jusqu\'au {jour.strftime("%d/%m/%Y")} ({fichier}). Mettre à jour les valeurs et la date')
+        elif (jour - ctx.aujourdhui).days <= PREAVIS_BAREME:
+            ctx.bilan.alerte(f'Barème ou paramètre valable jusqu\'au {jour.strftime("%d/%m/%Y")} ({fichier}) : moins de {PREAVIS_BAREME} jours, préparer la mise à jour')
+    if not trouves and any(RE_BAREME.search(t) for t in textes.values()):
+        ctx.bilan.alerte('Le code parle de barème, taux, plafond ou seuil sans date de validité : écrire « valable jusqu\'au : AAAA-MM-JJ » '
+                         'à côté des valeurs (le contrôle et l\'outil préviennent alors avant qu\'elles soient périmées)')
+    elif trouves and all(j >= ctx.aujourdhui for _, j in trouves):
+        ctx.bilan.reussi(f'{len(trouves)} barème(s) ou paramètre(s) daté(s), aucun périmé')
+
+
+def controle_dates(ctx: Contexte) -> None:
+    textes = {p: texte_sans_module(ctx, p) for p in code_de_l_outil(ctx)}
+    annees_en_dur(ctx, textes)
+    if any(RE_GERE_DATES.search(t) for t in textes.values()):
+        bornes_testees(ctx, any(RE_GERE_HEURES.search(t) for t in textes.values()))
+    parametres_dates(ctx, textes)
+
+
+# ================================================================ assistant « Une question ? »
+RE_ASSISTANT_ACTIF = re.compile(r'\bassistant\s*:\s*(?:\{|true\b)')
+RE_QUESTION_ASSISTANT = re.compile(r'''\bq\s*:\s*(["'])(.+?)(?<!\\)\1''')
+RE_VERSION_MODULE = re.compile(r"const MODULE = '(\d+\.\d+\.\d+)'")
+RE_EXPLOITATION = re.compile(r'(?i)\b(?:sudo|podman|docker|systemctl|journalctl|kubectl|ssh|scp)\s|\\\\\\\\[\w.-]+\\\\|/var/log/|/data/apps/|/etc/[a-z]')
+RE_LIGNE_QUESTION = re.compile(r'(?m)^\s*[-*]\s+(.+?)\s*(?:→|->)\s*(.+?)\s*$')
+QUESTIONS_ESSAI = 'tests/assistant/questions.md'
+MODULE_A_JOUR = (1, 3, 0)
+MINI_QUESTIONS, MINI_HORS_SUJET = 20, 3
+
+
+def blocs_assistant(ctx: Contexte) -> list[tuple[Chemin, str]]:
+    blocs = []
+    for p in ctx.fichiers_code(EXT_WEB):
+        if p.name in MODULE_PRISE_EN_MAIN:
+            continue
+        texte = texte_sans_module(ctx, p)
+        m = RE_ASSISTANT_ACTIF.search(texte) if 'PriseEnMain.init' in texte else None
+        if m:
+            blocs.append((p, texte[m.start():m.start() + 40_000]))
+    return blocs
+
+
+def questions_assistant(ctx: Contexte) -> set[str]:
+    return {m.group(2) for _, bloc in blocs_assistant(ctx) for m in RE_QUESTION_ASSISTANT.finditer(bloc)}
+
+
+def questions_essai(ctx: Contexte) -> list[tuple[str, str]]:
+    return RE_LIGNE_QUESTION.findall(ctx.texte(ctx.racine / QUESTIONS_ESSAI) or '')
+
+
+def version_module(ctx: Contexte) -> None:
+    for p in ctx.fichiers_executables(EXT_WEB):
+        m = RE_VERSION_MODULE.search(ctx.texte(p) or '')
+        if m and tuple(int(x) for x in m.group(1).split('.')) < MODULE_A_JOUR:
+            ctx.bilan.alerte(f'Module de prise en main {m.group(1)} ({ctx.rel(p)}) : l\'accueil peut se rouvrir à chaque lancement et l\'assistant '
+                             'manque. Le remplacer par la version de la skill (entretien : remettre_a_niveau.py --module-prise-en-main)')
+            return
+
+
+def controle_assistant(ctx: Contexte) -> None:
+    version_module(ctx)
+    blocs = blocs_assistant(ctx)
+    if not blocs:
+        return
+    for p, bloc in blocs:
+        if RE_EXPLOITATION.search(bloc):
+            ctx.bilan.alerte(f'Assistant ({ctx.rel(p)}) : commande, chemin ou nom de serveur dans les réponses vues par les agents. '
+                             'Ce contenu va dans docs/support.md, réservé au support')
+    questions = questions_essai(ctx)
+    hors_sujet = [q for q, attendu in questions if attendu.strip(' «»"').lower().startswith('aucune')]
+    if len(questions) < MINI_QUESTIONS or len(hors_sujet) < MINI_HORS_SUJET:
+        ctx.exiger(f'Assistant activé : {QUESTIONS_ESSAI} doit lister au moins {MINI_QUESTIONS} questions d\'agents avec la réponse attendue, '
+                   f'dont {MINI_HORS_SUJET} hors sujet (« → aucune ») ; trouvé : {len(questions)} dont {len(hors_sujet)} hors sujet')
+    else:
+        ctx.bilan.reussi(f'Assistant : {len(questions)} questions d\'essai, dont {len(hors_sujet)} hors sujet')
+    ctx.bilan.non_teste('Assistant : les questions d\'essai se rejouent dans le navigateur — '
+                        f'test_prise_en_main.py <page> --questions {QUESTIONS_ESSAI}')
+
+
+# ================================================================ fiche du support (lue par la DSI, jamais par les agents)
+SUPPORT = 'docs/support.md'
+SUPPORT_JSON = 'build/support.json'
+RE_CODE_ERREUR = re.compile(r'\bE-[A-Z][A-Z0-9]{1,15}-\d{2,3}\b')
+MINI_REPONSES_SUPPORT = 5
+CHAMPS_SUPPORT = {
+    'versions': 'versions', 'version': 'versions', 'mots-cles': 'motsCles', 'mots cles': 'motsCles',
+    'messages': 'messages', 'message': 'messages', 'message affiche': 'messages', 'messages affiches': 'messages',
+    'symptome': 'symptome', "ce que dit l'agent": 'symptome', "ce que dit l'utilisateur": 'symptome',
+    'causes probables': 'causes', 'causes': 'causes', 'cause': 'causes', 'verifier': 'verifier', 'faire': 'faire',
+    "reponse a donner a l'agent": 'reponse', "reponse a l'agent": 'reponse', 'reponse': 'reponse',
+    'transmettre a': 'transmettre', 'transmettre': 'transmettre', 'escalader a': 'transmettre',
+    'playbook': 'playbook', 'procedure': 'playbook',
+}
+RE_CHAMP_SUPPORT = re.compile(r'^[-*]\s+([^:]{2,60}?)\s*:\s*(.*)$')
+
+
+def cle_simple(texte: str) -> str:
+    sans_accents = ''.join(c for c in unicodedata.normalize('NFD', texte.lower()) if unicodedata.category(c) != 'Mn')
+    return re.sub(r'\s+', ' ', sans_accents.replace('’', "'")).strip(' *_')
+
+
+def lire_fiche_support(texte: str) -> tuple[dict[str, str], list[dict]]:
+    """En-tête (« - Référent : … » avant la première réponse) et réponses (« ### titre » suivi de « - Champ : valeur »)."""
+    entete: dict[str, str] = {}
+    entrees: list[dict] = []
+    courante: dict | None = None
+    cle = None
+    for ligne in texte.splitlines():
+        if ligne.startswith('### '):
+            courante, cle = {'titre': ligne[4:].strip()}, None
+            entrees.append(courante)
+            continue
+        m = RE_CHAMP_SUPPORT.match(ligne)
+        if m and courante is None:
+            entete[m.group(1).strip()] = m.group(2).strip()
+        elif m:
+            cle = CHAMPS_SUPPORT.get(cle_simple(m.group(1)))
+            if cle:
+                courante[cle] = m.group(2).strip()
+        elif cle and courante is not None and ligne.strip() and not ligne.startswith('#'):
+            courante[cle] = (courante[cle] + '\n' + ligne.strip()).strip()
+    return entete, entrees
+
+
+def bornes_versions(texte: str) -> tuple[str | None, str | None] | None:
+    """« depuis 1.2 », « jusqu'à 1.4 », « 1.0 à 1.3 », « toutes » ; None si illisible."""
+    t = cle_simple(texte)
+    if not t or t.startswith('toute'):
+        return None, None
+    entre = re.match(r'(?:de\s+(?:la\s+)?)?(\d+(?:\.\d+){0,2})\s+a\s+(?:la\s+)?(\d+(?:\.\d+){0,2})$', t)
+    if entre:
+        return entre.group(1), entre.group(2)
+    depuis = re.search(r'depuis\s+(?:la\s+)?(\d+(?:\.\d+){0,2})', t)
+    jusqu = re.search(r"jusqu'?\s*a\s+(?:la\s+)?(\d+(?:\.\d+){0,2})", t)
+    if not depuis and not jusqu:
+        return None
+    return (depuis.group(1) if depuis else None), (jusqu.group(1) if jusqu else None)
+
+
+def entrees_support(ctx: Contexte) -> list[dict]:
+    texte = ctx.texte(ctx.racine / SUPPORT)
+    return lire_fiche_support(texte)[1] if texte else []
+
+
+def defauts_support(entrees: list[dict]) -> list[str]:
+    defauts = []
+    for e in entrees:
+        if a_completer(e.get('faire')):
+            defauts.append(f'« {e["titre"]} » : champ « Faire » vide')
+        if bornes_versions(e.get('versions', '')) is None:
+            defauts.append(f'« {e["titre"]} » : « Versions » absent ou illisible (écrire « depuis 1.2 », « jusqu\'à 1.4 », « 1.0 à 1.3 » ou « toutes »)')
+    return defauts
+
+
+def codes_erreur(ctx: Contexte) -> list[str]:
+    return sorted({c for p in code_de_l_outil(ctx) for c in RE_CODE_ERREUR.findall(texte_sans_module(ctx, p))})
+
+
+def ecrire_support_json(ctx: Contexte, entete: dict[str, str], entrees: list[dict], codes: list[str]) -> None:
+    """build/support.json : ce que l'assistant du support rassemble pour tous les outils (skill d'entretien)."""
+    for e in entrees:
+        e['depuis'], e['jusqua'] = bornes_versions(e.get('versions', '')) or (None, None)
+    donnees = {'format': 1, 'outil': titre_outil(ctx), 'dossier': ctx.racine.name, 'version': ctx.version,
+               'date': ctx.aujourdhui.isoformat(), 'niveau': ctx.niveau, 'format_outil': ctx.format,
+               'entete': entete, 'entrees': entrees, 'codes': codes, 'nouveautes': section_changelog(ctx)[:4000]}
+    (ctx.racine / 'build').mkdir(exist_ok=True)
+    (ctx.racine / SUPPORT_JSON).write_text(json.dumps(donnees, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+
+
+def controle_support(ctx: Contexte) -> None:
+    texte = ctx.texte(ctx.racine / SUPPORT)
+    codes = codes_erreur(ctx)
+    if texte is None:
+        if ctx.niveau == NIVEAU_DURABLE and ctx.format != 'D':
+            ctx.exiger(f'Fiche du support absente : {SUPPORT} (symptôme → causes → vérifier → faire → transmettre ; le support de la DSI répond à partir d\'elle)')
+        elif codes:
+            ctx.bilan.alerte(f'L\'outil affiche des messages d\'erreur codés ({", ".join(codes[:4])}) mais n\'a pas de fiche du support ({SUPPORT})')
+        return
+    entete, entrees = lire_fiche_support(texte)
+    defauts = defauts_support(entrees)
+    manquants = [c for c in codes if c not in texte]
+    if len(entrees) < MINI_REPONSES_SUPPORT:
+        ctx.exiger(f'Fiche du support : {len(entrees)} réponse(s) ; au moins {MINI_REPONSES_SUPPORT} attendues (« ### symptôme » puis ses champs)')
+    for defaut in defauts[:6]:
+        ctx.exiger('Fiche du support — ' + defaut)
+    if manquants:
+        ctx.exiger('Fiche du support : messages d\'erreur de l\'outil sans réponse : ' + ', '.join(manquants[:8]))
+    if ctx.version:
+        ecrire_support_json(ctx, entete, entrees, codes)
+    if len(entrees) >= MINI_REPONSES_SUPPORT and not defauts and not manquants:
+        ctx.bilan.reussi(f'Fiche du support : {len(entrees)} réponses, tous les messages d\'erreur couverts ({SUPPORT_JSON} à jour)')
+
+
 def controler(ctx: Contexte) -> None:
     controle_fichiers(ctx)
     controle_fichiers_livres(ctx)
@@ -2024,6 +2650,10 @@ def controler(ctx: Contexte) -> None:
     controle_secrets(ctx)
     controle_reseau(ctx)
     controle_csp(ctx)
+    controle_accessibilite(ctx)
+    controle_assistant(ctx)
+    controle_support(ctx)
+    controle_dates(ctx)
     requirements, verrous = controle_dependances(ctx)
     if ctx.format == 'B':
         controle_integration(ctx)
@@ -2033,6 +2663,7 @@ def controler(ctx: Contexte) -> None:
     controle_partage(ctx)
     controle_editeur(ctx)
     controle_classe(ctx)
+    controle_non_regression(ctx)
     if ctx.bilan.exemptions:
         ctx.bilan.alerte(f'{len(ctx.bilan.exemptions)} exemption(s) de contrôle posée(s) dans le code : à relire par la cellule '
                          '(liste et raisons dans dist/bilan-fabrication.md)')
@@ -2045,6 +2676,7 @@ def main(argv: list[str]) -> int:
     controler(ctx)
     paquet = None
     if not ctx.bilan.erreurs and not options.sans_paquet and ctx.version:
+        ecrire_inventaire(ctx)
         paquet = fabriquer_paquet(ctx)
     ecrire_bilan(ctx, paquet)
     ecrire_dossier(ctx, paquet)

@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import importlib.util
+import json
 import os
 import pathlib
 import re
@@ -50,6 +51,17 @@ def total(lignes):
     # RG-02 : une ligne vide est ignorée
     return sum(x for x in lignes if x)
 '''
+MENTION = '<footer><details><summary>Accessibilité : non conforme</summary><p>Outil non audité.</p></details></footer>'
+CSP = ("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self' 'unsafe-inline' data: blob:; connect-src 'none'; "
+       "form-action 'self'; base-uri 'self'\">")
+
+
+def page(corps: str = '<p>Bonjour.</p>', racine: str = '<html lang="fr">', tete: str = '', pied: str = MENTION) -> str:
+    """Une page entière, accessible par défaut : chaque essai n'en change qu'un élément."""
+    return (f'<!doctype html>\n{racine}\n<head><meta charset="utf-8">{CSP}<title>Démo</title>{tete}</head>\n'
+            f'<body>\n<main><h1>Démo</h1>\n{corps}\n</main>\n{pied}\n</body>\n</html>\n')
+
+
 COMPOSANTS = '''# Composants — demo
 
 Version documentée : 0.1.0
@@ -77,7 +89,7 @@ def verifier(condition: bool, libelle: str, detail: str = '') -> None:
     if not condition:
         echecs.append(libelle)
         if detail:
-            print('      ' + detail.strip().replace('\n', '\n      ')[:1500])
+            print("      " + detail.strip().replace("\n", "\n      ")[-3000:])
 
 
 def lire(chemin: pathlib.Path) -> str:
@@ -126,6 +138,7 @@ def completer(projet: pathlib.Path) -> None:
     ecrire('src/coeur/regles.py', REGLES)(projet)
     ecrire('tests/test_regles.py', TEST_CORRECT)(projet)
     ecrire('docs/composants.md', COMPOSANTS)(projet)
+    ecrire('src/accueil.html', page())(projet)
 
 
 class Banc:
@@ -334,8 +347,8 @@ def essais_socle(banc: Banc) -> None:
 
 def essais_reseau(banc: Banc) -> None:
     print('\n— Appels réseau')
-    page = '<html><head><script src="https://cdn.exemple-externe.org/lib.js"></script></head></html>'
-    projet = banc.refuse('une bibliothèque chargée depuis un CDN est refusée', ecrire('src/page.html', page), 'cdn.exemple-externe.org')
+    avec_cdn = page(tete='<script src="https://cdn.exemple-externe.org/lib.js"></script>')
+    projet = banc.refuse('une bibliothèque chargée depuis un CDN est refusée', ecrire('src/page.html', avec_cdn), 'cdn.exemple-externe.org')
     ecrire('reseau-autorise.txt', 'cdn.exemple-externe.org   essai\n')(projet)
     r = fabriquer(projet, '--sans-paquet')
     verifier(r.returncode == 0, 'le même hôte déclaré avec sa raison est accepté', r.stdout)
@@ -492,6 +505,162 @@ def essais_audit(banc: Banc, tmp: pathlib.Path) -> None:
     verifier(r.returncode != 0 and 'le niveau durable est nécessaire' in r.stdout, 'classe 1 au niveau partagé : refusé, même en brouillon', r.stdout[-400:])
 
 
+def essais_accessibilite(banc: Banc) -> None:
+    print('\n— Accessibilité : tout outil, même petit')
+    refus = (
+        ('une page sans mention d\'accessibilité est refusée', page(pied=''), 'Mention d\'accessibilité absente'),
+        ('une image sans texte de remplacement est refusée', page('<img src="logo.png">'), 'image sans texte de remplacement'),
+        ('un champ sans étiquette est refusé', page('<input type="text" name="nom" placeholder="Nom">'), 'champ de saisie sans étiquette'),
+        ('un bouton fait d\'une seule icône, sans nom, est refusé', page('<button><svg viewBox="0 0 8 8"><path d="M0 0h8v8z"/></svg></button>'),
+         'bouton ou lien sans nom lisible'),
+        ('un bloc cliquable inutilisable au clavier est refusé', page('<div onclick="valider()">Valider</div>'), 'inutilisable au clavier'),
+        ('un zoom bloqué est refusé', page(tete='<meta name="viewport" content="width=device-width, user-scalable=no">'), 'zoom bloqué'),
+        ('une page sans langue est refusée', page(racine='<html>'), 'langue de la page'),
+        ('un tabindex positif est refusé', page('<button tabindex="3">Valider</button>'), 'tabindex positif'),
+        ('« partiellement conforme » sans audit est refusé',
+         page(pied='<footer><p>Accessibilité : partiellement conforme</p></footer>'), 'sans audit qui la justifie'),
+    )
+    for libelle, contenu, mot in refus:
+        banc.refuse(libelle, ecrire('src/essai.html', contenu), mot)
+    banc.refuse('un champ sans étiquette dans du JavaScript est refusé aussi',
+                ecrire('src/ecran.js', "const champ = '<input type=\"date\" name=\"jour\">';\n"), 'champ de saisie sans étiquette')
+    acceptes = (
+        ('une image décorative (alt vide) est acceptée', '<img src="filet.png" alt="">'),
+        ('un champ avec son <label for> est accepté', '<label for="nom">Nom</label> <input type="text" id="nom">'),
+        ('un champ placé dans son <label> est accepté', '<label>Nom <input type="text" name="nom"></label>'),
+        ('un champ nommé par aria-label est accepté', '<input type="search" aria-label="Rechercher un dossier">'),
+        ('un bouton icône nommé par aria-label est accepté', '<button aria-label="Fermer"><svg viewBox="0 0 8 8"><path d="M0 0h8v8z"/></svg></button>'),
+        ('un élément cliquable avec rôle et tabindex est accepté', '<div role="button" tabindex="0" onclick="valider()">Valider</div>'),
+    )
+    for libelle, corps in acceptes:
+        banc.accepte(libelle, ecrire('src/essai.html', page(corps)), absent='Accessibilité —')
+    banc.accepte('un contour de focus retiré sans remplacement donne une alerte', ecrire('src/essai.html', page(tete='<style>button { outline: none; }</style>')),
+                 'contour de focus retiré')
+    banc.accepte('en brouillon, une page sans mention donne une alerte, pas un refus', ecrire('src/essai.html', page(pied='')),
+                 'Mention d\'accessibilité absente', options=('--brouillon',))
+
+    def avec_audit(projet: pathlib.Path) -> None:
+        ecrire('src/accueil.html', page(pied='<footer><p>Accessibilité : partiellement conforme</p></footer>'))(projet)
+        fiche = lire(projet / 'docs' / 'accessibilite.md')
+        fiche = re.sub(r'(?m)^- Date de l.audit : .*$', '- Date de l\'audit : 12/10/2026', fiche)
+        fiche = re.sub(r'(?m)^- Taux de conformité : .*$', '- Taux de conformité : 62 %', fiche)
+        (projet / 'docs' / 'accessibilite.md').write_text(fiche, encoding='utf-8')
+    banc.accepte('« partiellement conforme » avec un audit daté à 62 % est accepté', avec_audit, 'mention affichée')
+    banc.refuse('une fiche d\'accessibilité supprimée est signalée', lambda projet: (projet / 'docs' / 'accessibilite.md').unlink(),
+                'docs/accessibilite.md manquant')
+
+
+def passer_en(projet: pathlib.Path, version: str, annonce: str = '') -> None:
+    """Nouvelle version : fichier VERSION, lignes « Version : », APP_VERSION et nouvelle entrée du CHANGELOG."""
+    ancienne = lire(projet / 'VERSION').strip()
+    (projet / 'VERSION').write_text(version + '\n', encoding='utf-8')
+    for fichier in [projet / 'README.md', *(projet / 'docs').glob('*.md'), *(projet / 'deploy').glob('*.md'), projet / 'src' / 'coeur' / 'regles.py']:
+        if fichier.exists():
+            fichier.write_text(lire(fichier).replace(ancienne, version), encoding='utf-8')
+    journal = lire(projet / 'CHANGELOG.md')
+    position = journal.index('\n## ') + 1
+    (projet / 'CHANGELOG.md').write_text(journal[:position] + f'## [{version}] — {DATE}\n### Modifié\n- {annonce or "Corrections mineures."}\n\n'
+                                         + journal[position:], encoding='utf-8')
+
+
+def essais_non_regression(banc: Banc) -> None:
+    print('\n— Non-régression : rien ne disparaît sans être annoncé')
+    test_en_plus = TEST_CORRECT + '\n\ndef test_rg01_total_negatif():\n    assert total([-1, 1]) == 0\n'
+
+    def livree(projet: pathlib.Path) -> pathlib.Path:
+        """Version 0.1.0 livrée (paquet fabriqué : l'inventaire est écrit), avec un test de plus et un jeu de référence."""
+        ecrire('tests/test_regles.py', test_en_plus)(projet)
+        ecrire('tests/reference/cas-01-attendu.csv', 'total\n3\n')(projet)
+        resultat = fabriquer(projet)
+        assert resultat.returncode == 0, resultat.stdout[-1500:]
+        return projet
+
+    projet = livree(banc.copie())
+    verifier((projet / 'build' / 'inventaire.json').exists(), 'un paquet fabriqué écrit l\'inventaire de la version (build/inventaire.json)')
+    passer_en(projet, '0.2.0')
+    ecrire('tests/test_regles.py', TEST_CORRECT)(projet)
+    resultat = fabriquer(projet, '--sans-paquet')
+    verifier(resultat.returncode == 1 and 'test_rg01_total_negatif' in resultat.stdout, 'un test disparu sans être annoncé est refusé, et nommé', resultat.stdout)
+
+    projet = livree(banc.copie())
+    passer_en(projet, '0.2.0', 'Retiré : test_rg01_total_negatif (cas impossible depuis la RG-02).')
+    ecrire('tests/test_regles.py', TEST_CORRECT)(projet)
+    resultat = fabriquer(projet, '--sans-paquet')
+    verifier(resultat.returncode == 0, 'le même retrait annoncé au CHANGELOG est accepté', resultat.stdout)
+
+    projet = livree(banc.copie())
+    passer_en(projet, '0.2.0')
+    ecrire('tests/reference/cas-01-attendu.csv', 'total\n4\n')(projet)
+    resultat = fabriquer(projet, '--sans-paquet')
+    verifier(resultat.returncode == 1 and 'résultat de référence' in resultat.stdout, 'une sortie de référence modifiée en silence est refusée', resultat.stdout)
+
+    projet = livree(banc.copie())
+    passer_en(projet, '0.2.0')
+    resultat = fabriquer(projet)
+    ecrire('tests/test_regles.py', TEST_CORRECT)(projet)
+    resultat = fabriquer(projet, '--sans-paquet')
+    verifier(resultat.returncode == 1 and 'test_rg01_total_negatif' in resultat.stdout,
+             'refabriquer la même version ne fait pas oublier la version précédente', resultat.stdout)
+
+    projet = livree(banc.copie())
+    passer_en(projet, '0.2.0')
+    ecrire('src/coeur/regles.py', REGLES.replace('def total(lignes):', 'def somme(lignes):'))(projet)
+    resultat = fabriquer(projet, '--sans-paquet', '--sans-tests', '--brouillon')
+    verifier('réécriture probable' in resultat.stdout, 'toutes les fonctions remplacées d\'un coup : « réécriture probable » est signalée', resultat.stdout)
+
+
+def essais_dates(banc: Banc) -> None:
+    print('\n— Dates, barèmes et paramètres datés')
+    calcul = 'import datetime\n\n\ndef echeance(jour):\n    return jour + datetime.timedelta(days=30)\n'
+    banc.refuse('un outil qui calcule avec des dates sans test aux bornes est refusé à la livraison', ecrire('src/coeur/dates.py', calcul), '29 février')
+
+    def avec_bornes(projet: pathlib.Path) -> None:
+        ecrire('src/coeur/dates.py', calcul)(projet)
+        ecrire('tests/test_dates.py', 'import datetime\n\nfrom src.coeur.dates import echeance\n\n\ndef test_bornes():\n'
+               '    for jour in ("2025-12-31", "2028-02-29", "2026-04-30", "2026-01-31"):\n'
+               '        assert echeance(datetime.date.fromisoformat(jour)) > datetime.date.fromisoformat(jour)\n')(projet)
+    banc.accepte('avec des tests au 31/12, au 29/02 et en fin de mois, il est accepté', avec_bornes, 'passage d\'année')
+    banc.accepte('une année écrite en dur dans le code donne une alerte', ecrire('src/coeur/annee.py', 'ANNEE = 2026\n'), 'Année écrite en dur')
+    banc.refuse('« nodate » sans raison ne compte pas', ecrire('src/coeur/annee.py', 'ANNEE = 2026  # nodate\n'), 'Exemption sans raison')
+    banc.accepte('« nodate : la raison » est accepté et recopié au bilan', ecrire('src/coeur/annee.py', 'ANNEE = 2026  # nodate : année du dispositif, fixée par la délibération\n'),
+                 'exemption à relire')
+    banc.refuse('un barème périmé est refusé', ecrire('docs/parametres.md', '# Barèmes\n\nVersion documentée : 0.1.0\n\nTaux : 4,5 %, valable jusqu\'au : 2026-10-31\n'), 'périmé')
+    banc.accepte('un barème qui expire dans moins de 60 jours donne une alerte', ecrire('docs/parametres.md', '# Barèmes\n\nVersion documentée : 0.1.0\n\nTaux : 4,5 %, valable jusqu\'au : 31/12/2026\n'),
+                 'préparer la mise à jour')
+    banc.accepte('un taux dans le code sans date de validité donne une alerte', ecrire('src/coeur/bareme.py', 'TAUX = 0.045\nPLAFOND = 1200\n'), 'sans date de validité')
+
+
+ASSISTANT = """<script src="prise-en-main.js"></script>
+<script>PriseEnMain.init({ appli: 'demo', nom: 'Démo', version: '0.1.0', etapes: [], guide: [],
+  assistant: { questions: [ { q: 'Comment exporter ?', r: '<p>Bouton Exporter.</p>' } ] } });</script>"""
+
+
+def essais_assistant_support(banc: Banc) -> None:
+    print('\n— Assistant « Une question ? » et fiche du support')
+    banc.refuse('un assistant sans questions d\'essai est refusé à la livraison', ecrire('src/aide.html', page(corps=ASSISTANT)), 'questions d\'essai')
+
+    def avec_questions(projet: pathlib.Path) -> None:
+        ecrire('src/aide.html', page(corps=ASSISTANT))(projet)
+        lignes = [f'- question {n} → Comment exporter' for n in range(17)] + ['- météo → aucune', '- gâteau → aucune', '- salaire → aucune']
+        ecrire('tests/assistant/questions.md', '# Questions\n\n' + '\n'.join(lignes) + '\n')(projet)
+    banc.accepte('avec 20 questions dont 3 hors sujet, il est accepté', avec_questions, '20 questions d\'essai')
+    banc.accepte('une commande serveur dans les réponses de l\'assistant est signalée',
+                 lambda q: (avec_questions(q), remplacer('src/aide.html', 'Bouton Exporter.', 'Lancer sudo systemctl restart demo')(q)), 'docs/support.md')
+    banc.refuse('outil durable sans fiche du support : refusé à la livraison', lambda q: (q / 'docs' / 'support.md').unlink(), 'Fiche du support absente')
+    banc.refuse('un message d\'erreur codé sans réponse du support est refusé', ecrire('src/coeur/messages.py', 'ERREUR = "E-IMPORT-01 : colonnes absentes"\n'), 'E-IMPORT-01')
+    banc.accepte('le même message avec sa réponse dans la fiche est accepté',
+                 lambda q: (ecrire('src/coeur/messages.py', 'ERREUR = "E-IMPORT-01 : colonnes absentes"\n')(q),
+                            (q / 'docs' / 'support.md').write_text(lire(q / 'docs' / 'support.md') + '\n### Colonnes absentes\n- Versions : depuis 0.1\n'
+                                                                   '- Messages : E-IMPORT-01\n- Faire : renvoyer le modèle de fichier\n', encoding='utf-8')),
+                 'messages d\'erreur couverts')
+    banc.refuse('une réponse du support sans « Faire » est refusée', substituer('docs/support.md', r'(?m)^- Faire : .*\n', '', ), 'Faire')
+    projet = banc.accepte('la fiche du support est rassemblée dans build/support.json', lambda q: None)
+    donnees = json.loads(lire(projet / 'build' / 'support.json'))
+    verifier(donnees['version'] == '0.1.0' and len(donnees['entrees']) >= 5 and 'depuis' in donnees['entrees'][0],
+             'build/support.json : version, réponses et versions concernées', json.dumps(donnees, ensure_ascii=False)[:800])
+    banc.accepte('un ancien module de prise en main est signalé', ecrire('src/prise-en-main.js', "const MODULE = '1.2.0';\n"), 'Module de prise en main 1.2.0')
+
+
 def essais_format_a(tmp: pathlib.Path) -> None:
     print('\n— Format A')
     r = run('creer_projet.py', 'demo-a', '--format', 'A', '--dest', str(tmp))
@@ -567,6 +736,10 @@ def main() -> int:
         essais_suivi(banc, chemin_vide)
         essais_editeur(banc, tmp)
         essais_audit(banc, tmp)
+        essais_accessibilite(banc)
+        essais_non_regression(banc)
+        essais_dates(banc)
+        essais_assistant_support(banc)
         essais_format_a(tmp)
         essais_niveaux(tmp)
     if sautes:

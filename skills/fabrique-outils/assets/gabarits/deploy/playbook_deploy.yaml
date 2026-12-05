@@ -21,6 +21,11 @@
     port_local: {{PORT}}
     chemin_sante: "/sante"               # adresse qui répond 200 quand l'application est prête (adapter)
     deploy_vhost: false                  # true seulement après avoir vérifié l'emplacement avec « nginx -T »
+    uid_conteneur: 10001                 # propriétaire du dossier data : l'utilisateur du conteneur (« user: » du compose.yaml), jamais root.
+                                         # Podman sans root : mettre l'identifiant vu depuis l'hôte (podman unshare cat /proc/self/uid_map)
+    garder_sauvegardes: 5                # sauvegardes « avant-maj » gardées dans {{ app_dir }}/sauvegardes
+    arreter_pour_sauvegarder: true       # copie des données application arrêtée : jamais une copie à moitié écrite
+    commande_export_avant: ""            # base de données dans un conteneur : son export (pg_dump vers data/), lancé avant l'arrêt
   tasks:
     - name: Le moteur de conteneurs est connu
       ansible.builtin.assert:
@@ -33,6 +38,14 @@
         state: directory
         mode: "0755"
 
+    - name: Le dossier des données existe, à l'utilisateur du conteneur (jamais root)
+      ansible.builtin.file:
+        path: "{{ app_dir }}/data"
+        state: directory
+        owner: "{{ uid_conteneur }}"
+        group: "{{ uid_conteneur }}"
+        mode: "0750"
+
     - name: Le fichier .env existe déjà (jamais créé par ce playbook)
       ansible.builtin.stat:
         path: "{{ app_dir }}/.env"
@@ -44,6 +57,41 @@
           - env_fichier.stat.exists
           - env_fichier.stat.mode == '0600'
         fail_msg: "Créer {{ app_dir }}/.env à partir de .env.exemple, puis chmod 600."
+
+    # Avant toute mise à jour, les données ET les fichiers de la version en service partent dans une archive datée :
+    # playbook_retour.yaml les remet en place. Rien à sauvegarder au tout premier déploiement ; une même version rejouée
+    # n'écrase pas la sauvegarde de la vraie version précédente.
+    - name: Version actuellement en service
+      ansible.builtin.slurp:
+        src: "{{ app_dir }}/.version-en-service"
+      register: version_en_service
+      failed_when: false
+
+    - name: Sauvegarder les données et les fichiers de la version en service
+      ansible.builtin.shell: |
+        set -eu
+        cd "{{ app_dir }}"
+        ancienne="{{ (version_en_service.content | default('') | b64decode | trim) or 'inconnue' }}"
+        if [ ! -f compose.yaml ]; then echo "Premier déploiement : rien à sauvegarder."; exit 0; fi
+        if [ "$ancienne" = "{{ app_version }}" ]; then echo "Même version rejouée : la sauvegarde avant-maj reste celle de la version précédente."; exit 0; fi
+        mkdir -p sauvegardes && chmod 700 sauvegardes
+        {% if commande_export_avant %}{{ commande_export_avant }}{% endif %}
+
+        {% if arreter_pour_sauvegarder | bool %}{{ commande_compose }} stop{% endif %}
+
+        base="sauvegardes/avant-maj_$(date +%Y%m%d-%H%M%S)_v${ancienne}"; nom="$base.tar.gz"; n=1
+        while [ -e "$nom" ]; do nom="$base-$n.tar.gz"; n=$((n + 1)); done
+        set --
+        for f in data compose.yaml "{{ app_nom }}.conf" .version-en-service; do if [ -e "$f" ]; then set -- "$@" "$f"; fi; done
+        tar -czpf "$nom" "$@"
+        chmod 600 "$nom"
+        echo "$nom" > sauvegardes/derniere-avant-maj.txt
+        ls -1t sauvegardes/avant-maj_*.tar.gz | tail -n +{{ garder_sauvegardes | int + 1 }} | xargs -r rm -f --
+        echo "Sauvegarde : $nom"
+      args:
+        executable: /bin/bash
+      register: sauvegarde
+      changed_when: "'Sauvegarde :' in sauvegarde.stdout"
 
     - name: Poser les fichiers de déploiement
       ansible.builtin.copy:
@@ -93,6 +141,12 @@
       delay: 3
       until: sante.status == 200
 
+    - name: Noter la version désormais en service
+      ansible.builtin.copy:
+        content: "{{ app_version }}\n"
+        dest: "{{ app_dir }}/.version-en-service"
+        mode: "0644"
+
     - name: Poser le vhost nginx (option)
       ansible.builtin.copy:
         src: "{{ app_dir }}/{{NOM}}.conf"
@@ -130,4 +184,5 @@
         msg: >-
           Déploiement de {{ app_nom }} {{ app_version }} terminé. Lancer maintenant playbook_check.yaml, puis inscrire
           l'application dans la supervision (sauvegarde, restauration, chef de projet), essayer une restauration et
-          mettre à jour le schéma d'infrastructure du serveur. Retour arrière : voir procedure-installation.md.
+          mettre à jour le schéma d'infrastructure du serveur. {{ sauvegarde.stdout_lines | default([]) | last | default('') }}
+          Retour arrière (données comprises) : playbook_retour.yaml.

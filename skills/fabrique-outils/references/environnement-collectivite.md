@@ -19,6 +19,7 @@
 - **Données réelles :** aucune donnée réelle de personne n'est confiée à l'IA qui fabrique ; transcriptions anonymisées, jeux de données fictifs.
 - **Charte graphique :** [À ADAPTER] (couleurs, police, logo ; une skill dédiée si vous en avez une).
 - **Langue :** interface, messages, documentation et commentaires dans la langue des agents.
+- **Accessibilité :** contact pour signaler une difficulté : [À ADAPTER] (adresse ou formulaire) ; page « accessibilité » et schéma pluriannuel de la collectivité : [À ADAPTER]. Les outils maison sont à y inscrire.
 
 ## Hébergement des applications web
 

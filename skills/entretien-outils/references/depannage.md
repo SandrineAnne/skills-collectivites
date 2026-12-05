@@ -18,7 +18,7 @@ Puis ouvrir le dossier de l'outil : `README.md` (format, référent), `CHANGELOG
 | Format | Retour arrière | Qui le fait |
 |---|---|---|
 | A. Fichier HTML | Rediffuser le fichier de la version précédente (paquet `dist/` de cette version, dépôt chez la DSI, ou copie conservée par le référent) ; prévenir les utilisateurs de ne plus ouvrir l'ancien | Référent |
-| B. Application web | Remettre l'image étiquetée `avant-maj` dans `compose.yaml`, relancer, puis `playbook_check.yaml` (`deploy/procedure-installation.md`) ; si les données sont abîmées : restaurer la sauvegarde d'avant la mise à jour depuis la supervision | Cellule ou DSI |
+| B. Application web | `playbook_retour.yaml` : remet les données, le compose et la version d'avant la mise à jour depuis la sauvegarde avant-maj, relance et attend la réponse de santé ; les données de la version abandonnée (saisies faites depuis) sont gardées dans `data.abandonnee_<date>` ; puis `playbook_check.yaml`. Sans sauvegarde avant-maj : restaurer depuis la supervision (`deploy/procedure-installation.md`) | Cellule ou DSI |
 | C. Programme installé (MSI) | Réinstaller le MSI de la version précédente sur les postes touchés | Référent avec le support informatique |
 | D. Grist | Restaurer une sauvegarde ou une version précédente du document, si l'historique est activé ; sinon corriger la formule ou la colonne en cause sur une copie | Référent du document |
 
@@ -64,6 +64,7 @@ Reproduire ensuite le défaut **sur des données inventées ou anonymisées** : 
 
 - **Journal** : une ligne dans `docs/incidents.md` le jour même — date, gravité, ce qui s'est passé, cause, correction et version, test ajouté, statut. Sans donnée de personne, sans nom de personne, sans reproche.
 - **Retour d'expérience** (incident bloquant) : cinq lignes sous le tableau — ce qui s'est passé, pourquoi on ne l'a pas vu venir, ce qui a bien marché, ce qu'on change (souvent : un contrôle, un test, une alerte de la supervision), qui le fait et pour quand.
+- **Fiche du support** : une réponse dans `docs/support.md` pour ce symptôme, avec les mots de l'agent (ou la réponse existante complétée) ; le message d'erreur exact s'il y en a un. Puis, après la nouvelle version, l'assistant du support régénéré (`assembler_support.py`, `references/assistant-support.md`).
 - **Message aux utilisateurs** : court, sans jargon (modèles dans `dialogue-entretien.md`).
 - **Fiche du registre** : recoller la fiche `dist/fiche-registre.txt` (nouvelle version, date du contrôle).
 - **Ticket** : noter son numéro dans la ligne du journal des incidents (« Ce qui s'est passé »), puis le faire clore.

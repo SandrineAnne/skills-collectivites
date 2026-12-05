@@ -2,7 +2,7 @@
 name: entretien-outils
 description: "Entretien des outils maison d'une collectivité, déjà en service, fabriqués avec Claude ou non : dépannage, évolution, reprise d'un outil sans documentation, veille sur les composants. DÉCLENCHER quand un outil existant ne marche plus ou mal (erreur, page blanche, chiffres faux, ne démarre plus, lenteur, après une mise à jour), quand on veut le faire évoluer, quand il faut reprendre un outil dont l'auteur est parti ou qui n'a pas de dossier, quand une faille ou une fin de support touche ses composants, ou pour une revue régulière des outils. NE PAS DÉCLENCHER pour créer un nouvel outil (skill fabrique-outils), pour un progiciel d'éditeur (progiciel de gestion du courrier, progiciel de gestion du patrimoine, outil de tickets… : support de l'éditeur) ni pour un fichier jetable. Impose : remettre en marche avant de comprendre, ne jamais travailler sur l'original, un défaut corrigé = un test ajouté, le dossier de l'outil fait foi, Claude prépare et un humain habilité exécute en production."
 metadata:
-  version: "0.1.2"
+  version: "0.3.0"
 ---
 
 # Entretien des outils maison
@@ -18,13 +18,15 @@ La personne en face est souvent inquiète (« ça ne marche plus ») et n'est pa
 - Dire ce que l'on fait, au fur et à mesure ; jamais de jargon sans explication ; jamais de reproche (on cherche ce qui a permis le problème, pas un coupable).
 - Détails techniques à la demande pour la DSI ou la cellule.
 
-## Cinq règles
+## Sept règles
 
 1. **Remettre en marche avant de comprendre.** Quand quelqu'un est bloqué, on revient d'abord à la dernière version qui marchait (retour arrière, restauration), puis on cherche la cause.
 2. **Ne jamais travailler sur l'original, ne jamais corriger la production sans trace.** Copie de travail, sauvegarde avant toute action, chaque geste noté. Aucune donnée réelle dans la conversation (règle 2 de la fabrique) : on reproduit avec des exemples inventés ou anonymisés.
 3. **Un défaut corrigé = un test ajouté.** Le test qui reproduit le défaut s'écrit avant la correction ; il reste dans `tests/` pour que le défaut ne revienne jamais.
 4. **Le dossier fait foi, et il s'améliore à chaque passage.** Version, CHANGELOG, journal des incidents, composants : on laisse le dossier plus juste qu'on ne l'a trouvé.
 5. **Claude prépare, un humain habilité exécute en production.** Claude écrit les commandes, les correctifs, les playbooks et les messages ; le geste sur un serveur ou une diffusion aux utilisateurs est fait par la personne qui en a le droit (`references/roles-et-decisions.md`).
+6. **Modifier, jamais réécrire.** Une correction ou une évolution change seulement ce qu'il faut, même si l'outil est « vieux » ou si on propose de « tout refaire » : un fichier réécrit perd des fonctions et des corrections que personne ne pensait à redemander. Ce qui disparaît est écrit au CHANGELOG ; le contrôle compare l'inventaire à la version précédente et refuse une disparition non annoncée. Une refonte complète est une décision de la cellule, menée avec la skill de fabrication.
+7. **Chaque passage laisse l'outil plus accessible.** Un dépannage, une évolution ou une reprise remet l'outil au niveau demandé par la skill de fabrication : mention « Accessibilité : non conforme » sur chaque page, `docs/accessibilite.md`, défauts relevés par le contrôle corrigés, test de cinq minutes refait (`references/accessibilite.md` de la skill de fabrication). Un outil ancien n'en est pas dispensé.
 
 ## Avant tout : la classe de l'outil
 
@@ -48,10 +50,10 @@ Un dépannage peut révéler une reprise (pas de dossier) ou une évolution (le 
 ## Parcours 1 — Dépannage
 
 1. **Trier** : trois questions (qui est bloqué, depuis quand, qu'est-ce qui a changé juste avant) et la question des données de personnes.
-2. **Stabiliser** : retour à la dernière version qui marchait (format B : image `avant-maj` ou sauvegarde ; format A : fichier de la version précédente ; format C : MSI précédent ; Grist : sauvegarde ou historique du document).
+2. **Stabiliser** : retour à la dernière version qui marchait (format B : `playbook_retour.yaml`, qui remet aussi les données depuis la sauvegarde faite avant la mise à jour, sans rien effacer ; format A : fichier de la version précédente ; format C : MSI précédent ; Grist : sauvegarde ou historique du document).
 3. **Diagnostiquer** : version en service, CHANGELOG, message d'erreur exact, journaux, `playbook_check.yaml` ; tableau des symptômes par format dans `references/depannage.md`.
 4. **Corriger** : test qui reproduit le défaut → correction minimale → tous les tests → `scripts/nouvelle_version.py <dossier> correction "…"` → `build/fabriquer.py` → serveur de test → production.
-5. **Clore** : une ligne dans `docs/incidents.md`, un message simple aux utilisateurs, un retour d'expérience de cinq lignes pour un incident bloquant.
+5. **Clore** : une ligne dans `docs/incidents.md`, **une réponse dans la fiche du support** (`docs/support.md` : le symptôme tel que l'agent l'a décrit, quoi vérifier, quoi faire), un message simple aux utilisateurs, un retour d'expérience de cinq lignes pour un incident bloquant. Une question « comment fait-on… » devient aussi une question de l'assistant « Une question ? » de l'outil.
 
 ## Parcours 2 — Reprise d'un outil sans dossier
 
@@ -66,11 +68,11 @@ Ne rien réécrire : d'abord mettre à l'abri, puis documenter, puis améliorer.
 
 ## Parcours 3 — Évolution
 
-Demande en mots simples → impact (règles, données, accès, composants, curseur de la fabrique) → nature de la version (correction, évolution compatible, changement d'usage) et validation qui va avec → SPEC d'abord → test d'abord → code → `scripts/nouvelle_version.py` → `build/fabriquer.py` → test puis production → CHANGELOG en langage métier et encadré « Nouveautés » du tutoriel → information de la cellule. Détail : `references/evolution.md`.
+Demande en mots simples → impact (règles, données, accès, composants, curseur de la fabrique) → nature de la version (correction, évolution compatible, changement d'usage) et validation qui va avec → SPEC d'abord → test d'abord → code modifié, jamais réécrit → `scripts/nouvelle_version.py` → aide à jour (guide, questions de l'assistant, fiche du support : une réponse qui ne vaut plus est marquée « jusqu'à x.y », pas effacée) → `build/fabriquer.py` → test puis production → CHANGELOG en langage métier et encadré « Nouveautés » du tutoriel → assistant du support régénéré (`assembler_support.py`) → information de la cellule. Détail : `references/evolution.md`.
 
 ## Parcours 4 — Veille
 
-`scripts/veille_outils.py <dossier des outils>` lit le dossier de chaque outil et classe ce qui est à traiter maintenant (support terminé, incident ouvert, contrôle en échec), à planifier (fin de support dans moins de 6 mois, restauration jamais essayée ou ancienne, exception à revoir) ou en ordre ; `--chercher php` retrouve en une commande les outils touchés par une faille. Revue trimestrielle, éventuellement en tâche programmée ; chaque année, **revue du parc** : garder, mutualiser, retirer ou remonter au processus, rustines réexaminées, questions-tests d'IA rejouées (`references/veille.md`).
+`scripts/veille_outils.py <dossier des outils>` lit le dossier de chaque outil et classe ce qui est à traiter maintenant (support terminé, incident ouvert, contrôle en échec, barème périmé), à planifier (fin de support dans moins de 6 mois, barème à moins de 60 jours de sa fin, restauration jamais essayée ou ancienne, exception à revoir, module de tutoriel ancien, fiche du support ou inventaire de non-régression manquants, assistant du support en retard sur un outil avec `--base-support`) ou en ordre ; `--chercher php` retrouve en une commande les outils touchés par une faille. Revue trimestrielle, éventuellement en tâche programmée ; chaque année, **revue du parc** : garder, mutualiser, retirer ou remonter au processus, rustines réexaminées, questions-tests d'IA rejouées (`references/veille.md`).
 
 ## Scripts (bibliothèque standard Python, testés par `scripts/autotest_entretien.py`)
 
@@ -80,6 +82,10 @@ Demande en mots simples → impact (règles, données, accès, composants, curse
 | `releve_outil.py` | Relevé d'un outil existant, sans le modifier |
 | `remettre_a_niveau.py` | Ajoute le dossier manquant à une copie d'outil, sans rien écraser (gabarits de la fabrique) |
 | `veille_outils.py` | Revue de tous les outils d'un dossier ; code de sortie 1 s'il y a quelque chose à traiter maintenant |
+| `assembler_support.py` | Assistant du support de la DSI : une page 100 % locale qui rassemble les fiches du support de tous les outils, à régénérer après chaque version ; liste ce qui a changé ; `--articles` exporte les réponses en CSV pour l'outil de tickets |
+| `fiche_essais_claude.py` | Fiche pour rejouer à la main les cas d'essai d'une skill, à chaque changement de la skill et à chaque nouveau modèle Claude |
+
+`remettre_a_niveau.py --module-prise-en-main` remplace le module de tutoriel d'un outil (accueil à la première utilisation seulement, assistant « Une question ? » disponible) ; `--assistant` pose les questions d'essai de l'assistant.
 
 Les contrôles eux-mêmes restent ceux de la fabrique : `build/fabriquer.py`, présent dans le dossier de chaque outil.
 
@@ -90,6 +96,10 @@ Les contrôles eux-mêmes restent ceux de la fabrique : `build/fabriquer.py`, pr
 - Skill de charte graphique de votre collectivité, si elle existe : pour toute modification d'interface.
 - Skill de modèle de note, si elle existe : note d'incident ou d'arbitrage à la hiérarchie.
 
+## L'assistant du support (DSI)
+
+Une fois les outils déployés, le support de la DSI répond aux agents avec `assistant-support.html` : une page 100 % locale, sans IA, qui cherche dans les fiches du support de tous les outils (symptôme, message d'erreur, version de l'agent) et donne quoi vérifier, quoi faire, la réponse à copier pour l'agent et à qui transmettre. Elle se met à jour au fil des versions : chaque version d'un outil met à jour sa fiche (le contrôle refuse un code d'erreur sans réponse et une réponse qui disparaît sans être annoncée), puis `assembler_support.py` régénère la page et dit ce qui a changé ; la revue signale une page en retard. Les questions sans réponse s'exportent à la main pour le référent, sans rien enregistrer. La page peut citer des serveurs et des commandes : elle reste réservée au support. Détail : `references/assistant-support.md`.
+
 ## Pour aller plus loin
 
-`references/roles-et-decisions.md` (qui fait quoi en production, décisions en attente) · `references/historique.md` (versions et limites connues).
+`references/assistant-support.md` (assistant du support) · `references/roles-et-decisions.md` (qui fait quoi en production, décisions en attente) · `references/historique.md` (versions et limites connues).

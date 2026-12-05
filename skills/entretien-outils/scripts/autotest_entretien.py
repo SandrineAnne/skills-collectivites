@@ -225,6 +225,9 @@ def essais_veille(banc: Banc, tmp: pathlib.Path) -> None:
     sain = banc.projet('sain', dossier=parc)
     restauration = r'(?m)^(- Dernier essai de restauration[^:\n]*:).*$'
     (sain / 'docs' / 'fiche-dsi.md').write_text(re.sub(restauration, r'\1 02/11/2026', lire(sain / 'docs' / 'fiche-dsi.md')), encoding='utf-8')
+    livraison = lancer(sain / 'build' / 'fabriquer.py', str(sain), '--date', DATE)       # paquet fabriqué : inventaire de non-régression écrit
+    verifier(livraison.returncode == 0 and (sain / 'build' / 'inventaire.json').exists(), 'outil en règle livré : inventaire de non-régression écrit',
+             livraison.stdout[-1500:])
     perime = banc.projet('perime', dossier=parc)
     (perime / 'docs' / 'composants.md').write_text(lire(perime / 'docs' / 'composants.md').replace('2027-06', '2026-06'), encoding='utf-8')
     incident = banc.projet('incident', dossier=parc)
@@ -287,6 +290,74 @@ def essais_veille(banc: Banc, tmp: pathlib.Path) -> None:
     verifier(lancer(script, str(vide)).returncode not in (0, 1), 'un dossier sans outil est signalé clairement')
 
 
+# ---------------------------------------------------------------- assistant du support, module, barèmes
+REPONSE_IMPORT = ('\n### Le fichier déposé est refusé\n- Versions : depuis 0.1\n- Mots-clés : import refusé, colonnes\n- Messages : E-IMPORT-01\n'
+                  '- Faire : refaire l\'export avec le modèle v3, puis redéposer\n- Réponse à donner à l\'agent : refaites l\'export avec le modèle v3\n')
+
+
+def essais_support(banc: Banc, tmp: pathlib.Path) -> None:
+    print('\n— Assistant du support (assembler_support.py)')
+    script = ICI / 'assembler_support.py'
+    parc = tmp / 'parc-support'
+    budget = banc.projet('budget', 'B', parc)
+    (budget / 'docs' / 'support.md').write_text(lire(budget / 'docs' / 'support.md') + REPONSE_IMPORT, encoding='utf-8')
+    banc.fabriquer(budget, '--brouillon', '--sans-tests')
+    renommage = banc.projet('renommage', 'A', parc)
+    (renommage / 'docs' / 'support.md').unlink()
+    sortie = tmp / 'support' / 'assistant-support.html'
+    r = lancer(script, str(parc), '--sortie', str(sortie), '--articles', str(tmp / 'support'), '--date', DATE, '--fabrique', str(banc.fabrique))
+    page = lire(sortie)
+    verifier(r.returncode == 0 and 'E-IMPORT-01' in page and "connect-src 'none'" in page and 'const MODULE' in page,
+             'page écrite : réponses des outils, moteur de recherche intégré, aucun appel réseau autorisé', r.stdout + r.stderr)
+    verifier('renommage : pas de fiche du support' in r.stdout, 'un outil sans fiche du support est signalé', r.stdout)
+    articles = list((tmp / 'support').glob('articles-support_*.csv'))
+    verifier(bool(articles) and 'Le fichier déposé est refusé' in lire(articles[0]), 'les réponses sont aussi exportées en CSV pour l\'outil de tickets')
+    nouvelle = lancer(ICI / 'nouvelle_version.py', str(budget), 'evolution', 'Export au modèle v4', '--date', DATE)
+    verifier(nouvelle.returncode == 0 and lire(budget / 'VERSION').strip() == '0.2.0', 'nouvelle_version.py passe l\'outil en 0.2.0', nouvelle.stdout + nouvelle.stderr)
+    (budget / 'docs' / 'support.md').write_text(lire(budget / 'docs' / 'support.md').replace('modèle v3', 'modèle v4'), encoding='utf-8')
+    r = lancer(script, str(parc), '--sortie', str(sortie), '--date', '2026-12-01', '--fabrique', str(banc.fabrique))
+    verifier('version 0.1.0 → 0.2.0' in r.stdout and 'réponse modifiée « Le fichier déposé est refusé »' in r.stdout
+             and sortie.with_name('assistant-support.precedente.html').exists(),
+             'nouvelle version d\'un outil : changements listés dans la page, ancienne page gardée', r.stdout + r.stderr)
+    veille = ICI / 'veille_outils.py'
+    (budget / 'VERSION').write_text('0.3.0\n', encoding='utf-8')
+    r = lancer(veille, str(parc), '--base-support', str(sortie), '--date', DATE)
+    verifier('relancer assembler_support.py' in r.stdout, 'la revue signale un outil plus récent que l\'assistant du support', r.stdout)
+    vide = tmp / 'parc-vide'
+    vide.mkdir()
+    verifier(lancer(script, str(vide), '--sortie', str(tmp / 'x.html'), '--fabrique', str(banc.fabrique)).returncode == 1, 'aucun outil trouvé : code de sortie 1')
+
+
+def essais_fiche_claude(banc: Banc, tmp: pathlib.Path) -> None:
+    print('\n— Cas d\'essai de la skill à rejouer (fiche_essais_claude.py)')
+    script = ICI / 'fiche_essais_claude.py'
+    premiere = tmp / 'passages' / 'premiere.md'
+    r = lancer(script, str(banc.fabrique), '--modele', 'Claude essai', '--sortie', str(premiere), '--date', DATE)
+    texte = lire(premiere)
+    verifier(r.returncode == 0 and '### Cas 1' in texte and 'Attendu :' in texte and 'Claude essai' in texte, 'fiche écrite : un bloc par cas, attendu et cases à cocher', r.stdout + r.stderr)
+    premiere.write_text(texte.replace('- [ ] conforme', '- [x] conforme', 1), encoding='utf-8')
+    r = lancer(script, str(banc.fabrique), '--precedente', str(premiere), '--date', DATE)
+    verifier('Passage précédent : conforme' in r.stdout, 'le passage précédent est rappelé pour chaque cas')
+
+
+def essais_module_et_baremes(banc: Banc, tmp: pathlib.Path) -> None:
+    print('\n— Module de tutoriel et barèmes datés')
+    parc = tmp / 'parc-module'
+    outil = banc.projet('ancien', 'A', parc)
+    (outil / 'src' / 'prise-en-main.js').write_text("/* ancien */\nconst MODULE = '1.1.0';\n", encoding='utf-8')
+    (outil / 'src' / 'unique.html').write_text('<html><style data-module="prise-en-main">.x{}</style><script data-module="prise-en-main">'
+                                               "const MODULE = '1.0.0';</script></html>", encoding='utf-8')
+    (outil / 'docs' / 'parametres.md').write_text('# Barèmes\n\nVersion documentée : 0.1.0\n\nTaux : valable jusqu\'au : 2026-10-31\n', encoding='utf-8')
+    r = lancer(ICI / 'veille_outils.py', str(parc), '--date', DATE)
+    verifier('barème ou paramètre périmé' in r.stdout and r.returncode == 1, 'la revue met un barème périmé « à traiter maintenant »', r.stdout)
+    verifier('module de tutoriel 1.' in r.stdout, 'la revue signale un module de tutoriel ancien', r.stdout)
+    r = lancer(ICI / 'remettre_a_niveau.py', str(outil), '--copie', '--format', 'A', '--module-prise-en-main', '--date', DATE, '--fabrique', str(banc.fabrique))
+    js, page = lire(outil / 'src' / 'prise-en-main.js'), lire(outil / 'src' / 'unique.html')
+    verifier(r.returncode == 0 and "const MODULE = '1.3.0'" in js and "const MODULE = '1.3.0'" in page
+             and (outil / 'src' / 'prise-en-main.js.ancien').exists() and (outil / 'src' / 'unique.html.ancien').exists(),
+             'module remplacé, séparé ou intégré dans une page unique ; les anciens fichiers sont gardés', r.stdout + r.stderr)
+
+
 def main() -> int:
     analyseur = argparse.ArgumentParser(prog='autotest_entretien.py')
     analyseur.add_argument('--fabrique', help='chemin de la skill fabrique-outils')
@@ -299,6 +370,9 @@ def main() -> int:
         essais_releve(tmp)
         essais_remise(banc, tmp)
         essais_veille(banc, tmp)
+        essais_support(banc, tmp)
+        essais_module_et_baremes(banc, tmp)
+        essais_fiche_claude(banc, tmp)
     shutil.rmtree(ICI / '__pycache__', ignore_errors=True)
     print('\nRÉSULTAT :', 'tout est bon' if not echecs else f'{len(echecs)} point(s) à corriger')
     return 0 if not echecs else 1

@@ -1,8 +1,8 @@
 ---
 name: fabrique-outils
-description: "Méthode et socle qualité pour fabriquer dans une collectivité un outil durable avec Claude Cowork : HTML partagé, application web conteneurisée, MSI ou Grist. DÉCLENCHER quand l'outil servira à d'autres que son auteur ou dans la durée, traite des données de personnes, s'installe sur un serveur ou un poste, remplace un outil existant, ou est montré régulièrement aux élus ou à l'extérieur ; aussi pour faire évoluer ou reprendre un tel outil, ou sur transcription d'un besoin. NE PAS DÉCLENCHER pour un fichier HTML jetable, pour soi ou une réunion (calculette, graphique de diaporama, mini-tableau de bord ponctuel, sans donnée de personne). Dans le doute, déclencher et poser la question du curseur. Impose : questions en mots simples, SPEC validée avant de coder, jalons selon la grille de vigilance IA, sécurité et RGPD dès la conception, tutoriel, paquet contrôlé pour la DSI, partage et transmission. Ne couvre pas : assistants documentaires, macros, documents, scripts d'exploitation (fiche dédiée)."
+description: "Méthode et socle qualité pour fabriquer dans une collectivité un outil durable avec Claude Cowork : HTML partagé, application web conteneurisée, MSI ou Grist. DÉCLENCHER quand l'outil servira à d'autres que son auteur ou dans la durée, traite des données de personnes, s'installe sur un serveur ou un poste, remplace un outil existant, ou est montré régulièrement aux élus ou à l'extérieur ; aussi pour faire évoluer ou reprendre un tel outil, ou sur transcription d'un besoin. NE PAS DÉCLENCHER pour un fichier HTML jetable, pour soi ou une réunion (calculette, graphique de diaporama, mini-tableau de bord ponctuel, sans donnée de personne). Dans le doute, déclencher et poser la question du curseur. Impose : questions en mots simples, SPEC validée avant de coder, jalons selon la grille de vigilance, sécurité, RGPD et accessibilité (RGAA) dès la conception, tutoriel, paquet contrôlé pour la DSI, partage et transmission. Ne couvre pas : assistants documentaires, macros, documents, scripts d'exploitation."
 metadata:
-  version: "0.1.2"
+  version: "0.3.0"
 ---
 
 # Fabrique d'outils et d'applications
@@ -18,7 +18,7 @@ Si `references/environnement-collectivite.md` contient encore des « [À ADAPTER
 - Le dire une fois, au début, en une phrase simple : « Cette skill n'a pas encore été adaptée à votre collectivité : je continue avec des valeurs d'exemple, pour un essai. » Ne pas le répéter ensuite.
 - Pour l'environnement, prendre les exemples entre parenthèses comme hypothèses et les noter dans la SPEC (« À faire préciser »).
 - **N'annoncer aucun niveau vert, orange ou rouge, n'écrire aucun score.** À la place, dans la SPEC et dans `docs/grille-vigilance.md`, lister les sujets de la grille que l'outil touche (liste indicative du modèle), avec la mention « à soumettre à la cybersécurité ».
-- La méthode, le socle de sûreté et les douze règles s'appliquent sans changement. La mise en service pour d'autres attend que la grille soit remplie : sans niveau, personne ne peut la valider.
+- La méthode, le socle de sûreté et les quatorze règles s’appliquent sans changement. La mise en service pour d'autres attend que la grille soit remplie : sans niveau, personne ne peut la valider.
 
 Pour sortir du mode essai : le guide `docs/adapter-a-votre-collectivite.md` du dépôt, une demi-journée avec la DSI.
 
@@ -42,7 +42,7 @@ Le critère n'est pas le format, mais **qui utilise l'outil, combien de temps, a
 | Niveau | Quand | Méthode |
 |---|---|---|
 | **0. Jetable** | Fichier pour soi ou une réunion, sans donnée de personne | La skill ne se déclenche pas (règles minimales des instructions générales) |
-| **1. Partagé** | HTML utilisé par quelques collègues ou montré régulièrement, sans donnée de personne | Voie courte (`creer_projet.py --niveau partage`) : cinq lignes de SPEC, en-tête de version, chiffres rapprochés, tutoriel court, fiche de partage. Seul le socle de sûreté est exigé ; le reste est recommandé |
+| **1. Partagé** | HTML utilisé par quelques collègues ou montré régulièrement, sans donnée de personne | Voie courte (`creer_projet.py --niveau partage`) : cinq lignes de SPEC, en-tête de version, chiffres rapprochés, tutoriel court, fiche de partage. Le socle de sûreté et l'accessibilité sont exigés ; le reste est recommandé |
 | **2. Durable** | Serveur, poste ou Grist partagé ; données de personnes ; connexion à un logiciel ; remplace un outil ; outil essentiel (classe 1) ; installation demandée pour d'autres | Méthode complète ci-dessous |
 | **3. Avis d'abord** | Public, externes, grille rouge | Arrêt dès la SPEC : DSI, cybersécurité, DPO |
 
@@ -127,6 +127,7 @@ Livrer une v0.1 qui déroule le parcours principal avec des données fictives, l
 
 Une fois l'outil en service, son **entretien** (dépannage, évolution, reprise d'un outil sans dossier, veille sur les composants) relève de la skill `entretien-outils`, qui relit et complète le même dossier. En résumé :
 
+- **Modifier, jamais réécrire.** Claude change seulement ce que l'évolution demande, même si on lui propose de « tout refaire » : un fichier réécrit en entier perd des fonctions, des cas limites et des corrections que personne ne pensait à redemander. Ce qui disparaît (test, règle, réponse du support, question de l'assistant) est écrit au CHANGELOG ; sinon le contrôle refuse le paquet (inventaire `build/inventaire.json`, comparé à la version précédente).
 - Toute évolution part de la SPEC : RG ajoutée ou modifiée, puis code, test et CHANGELOG. Évolution mineure : une confirmation suffit.
 - **Ajout en cours de route :** noté le jour même dans `docs/perimetre.md` ; s'il n'est pas dans la SPEC, la cellule en est informée à la livraison.
 - Outil qui garde des données : **cloner, tester, puis produire** (`references/scripts-exploitation.md`).
@@ -146,7 +147,7 @@ Partir du plus simple ; ne monter d'un cran que si un critère l'impose ; justif
 
 Le format A échappe à plusieurs points de la grille (pas de stockage serveur, pas d'exposition réseau, pas de comptes). Le format C coûte le plus en maintenance (installation poste par poste, antivirus, signature) : le justifier. Si deux formats coexistent, écrire un seul cœur métier, sans interface, appelé par les deux.
 
-## Douze règles non négociables
+## Quatorze règles non négociables
 
 Détail dans `references/socle-technique.md` ; entre parenthèses, les sujets de la grille évités.
 
@@ -162,18 +163,25 @@ Détail dans `references/socle-technique.md` ; entre parenthèses, les sujets de
 10. **Tout fichier reçu est suspect :** taille et type contrôlés, XML sans entités externes, exports tableur neutralisés contre les formules, rien d'importé inséré tel quel dans une page.
 11. **Appels réseau déclarés :** toute adresse écrite dans le code figure dans `reseau-autorise.txt` avec sa raison, aucune n'est construite à l'exécution ; en format A, chaque page porte la balise de sécurité (CSP) que `fabriquer.py` indique : c'est le navigateur qui bloque le reste (IA externe).
 12. **Une exception se note :** `docs/derogations.md` (règle, raison, décideur par fonction, date de revue, avis demandé). Un ajout hors SPEC se note dans `docs/perimetre.md`.
+13. **Accessible, même petit :** dès le niveau partagé, l'outil est construit pour être utilisable par une personne handicapée (clavier, lecteur d'écran, contrastes, zoom) et affiche « Accessibilité : non conforme » tant qu'aucun audit RGAA ne dit mieux ; Claude s'en charge, l'agent fait le test de cinq minutes (`references/accessibilite.md`).
+14. **Sans régression :** modifier, jamais réécrire ; rien ne disparaît sans être annoncé au CHANGELOG ; un jeu de référence (`tests/reference/`) fixe les sorties attendues ; les dates sont testées aux bornes (31/12 → 01/01, 29 février, fins de mois, changement d'heure si l'outil compte les heures) ; aucun barème, taux ou plafond sans « valable jusqu'au » ; format B : sauvegarde des données avant chaque mise à jour et retour arrière qui les restaure (`playbook_retour.yaml`). Détail : `references/pratiques-de-code.md`, « Éviter les régressions ».
 
 Deux habitudes : travailler sur une **copie** des fichiers fournis, jamais sur l'original ; chaque bouton qui copie ou télécharge **confirme visiblement** ce qui s'est passé.
 
-## Tutoriel de prise en main (obligatoire)
+## Tutoriel de prise en main (obligatoire) et assistant « Une question ? »
 
-Chaque application embarque une visite guidée qui se lance seule à la première ouverture, éclaire les vrais éléments de l'écran, se relance par un bouton permanent « ? Prise en main » et s'accompagne d'un guide imprimable. Utiliser le module prêt à l'emploi `assets/prise-en-main/` et son test, selon `references/tutoriel-prise-en-main.md`.
+Chaque application embarque une visite guidée qui éclaire les vrais éléments de l'écran et un guide imprimable. La fenêtre d'accueil ne s'ouvre seule **qu'à la toute première utilisation** ; ensuite l'aide reste toujours là, mais sur demande, par le bouton permanent « ? Prise en main ». Utiliser le module prêt à l'emploi `assets/prise-en-main/` et son test, selon `references/tutoriel-prise-en-main.md`.
+
+**Quand c'est adapté** (plusieurs utilisateurs, plusieurs gestes, questions qui reviennent, messages d'erreur à comprendre seul), Claude ajoute l'assistant « 💬 Une question ? » du même module : 100 % local, sans IA, il répond avec les mots de l'agent à partir du guide et de 20 à 40 questions écrites pour lui, et peut **montrer** l'élément sur l'écran. Critères, écriture et essais : `references/assistant-local.md` ; `creer_projet.py --assistant` pose les questions d'essai.
+
+**Fiche du support** (outil durable) : `docs/support.md`, lue par le support de la DSI et jamais par les agents (symptôme → causes → vérifier → faire → réponse à donner → transmettre). Chaque message d'erreur codé (`E-ZONE-NN`) y a sa réponse ; le contrôle la rassemble dans `build/support.json`, dont la skill d'entretien fait l'assistant du support.
 
 ## Versions, documentation et paquet d'intégration
 
 - Numéro x.y.z (correction / évolution compatible / changement d'usage ou de données), tenu dans le seul fichier `VERSION`, affiché dans l'application (`APP_VERSION`) et en tête de chaque document.
 - `scripts/creer_projet.py` crée le projet avec tous les gabarits ; `build/fabriquer.py` exécute les tests, contrôle le code et le projet, puis fabrique `dist/<nom>_vX.Y.Z.zip`, son empreinte, la fiche DSI et le bilan (réussi, refusé, signalé, non testé). `scripts/autotest_fabrique.py` et `scripts/essai_playbooks.py` vérifient que ces garde-fous refusent bien ce qu'ils doivent refuser.
-- Format B : compose durci, vhost, playbooks Semaphore de déploiement et de contrôle (Podman ou Docker), inscription dans la supervision : `references/paquet-integration.md`.
+- Format B : compose durci, vhost, playbooks Semaphore de déploiement (avec sauvegarde des données avant mise à jour), de contrôle et de retour arrière (données comprises), Podman ou Docker, inscription dans la supervision : `references/paquet-integration.md`.
+- Navigateurs cibles écrits dans la SPEC ; `test_prise_en_main.py --navigateurs` les essaie tous (un navigateur absent est « non testé », jamais réussi).
 
 ## Articulation avec les autres skills
 
@@ -184,4 +192,4 @@ Chaque application embarque une visite guidée qui se lance seule à la premièr
 
 ## Pour aller plus loin
 
-`references/classes-d-outils.md` (trois classes, ce que coûte une panne, ce que le dossier doit contenir) · `references/role-editeur.md` (rustines, contrat d'entrée, traçabilité, IA dans les outils, briques communes, revue du parc) · `references/registre-des-outils.md` (le registre des outils, registre du parc, et la fiche à coller dans chaque carte) · `references/pratiques-de-code.md` (pratiques des meilleures équipes, relecture à froid, ce que le contrôle refuse) · `references/curseur-declenchement.md` · `references/partage-et-transmission.md` · `references/decisions-a-prendre.md` (ce qui n'est pas encore décidé, avec décideur) · `references/historique.md` (versions et limites connues) · `references/fiche-observation-test.md` (si la cellule teste la skill).
+`references/assistant-local.md` (assistant « Une question ? ») · `references/classes-d-outils.md` (trois classes, ce que coûte une panne, ce que le dossier doit contenir) · `references/role-editeur.md` (rustines, contrat d'entrée, traçabilité, IA dans les outils, briques communes, revue du parc) · `references/registre-des-outils.md` (le registre des outils, registre du parc, et la fiche à coller dans chaque carte) · `references/pratiques-de-code.md` (pratiques des meilleures équipes, relecture à froid, ce que le contrôle refuse) · `references/curseur-declenchement.md` · `references/partage-et-transmission.md` · `references/decisions-a-prendre.md` (ce qui n'est pas encore décidé, avec décideur) · `references/historique.md` (versions et limites connues) · `references/fiche-observation-test.md` (si la cellule teste la skill).

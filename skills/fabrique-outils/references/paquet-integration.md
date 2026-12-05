@@ -12,7 +12,14 @@ Objectif : une fois l'outil validé en test, la DSI le pose en production sans r
 | `deploy/<nom>.conf` | format B | vhost nginx : réseau interne, en-têtes de sécurité, taille des dépôts |
 | `deploy/.env.exemple` | format B | valeurs fictives ; le vrai `.env` est créé sur le serveur (droits 600) |
 | `deploy/playbook_deploy.yaml` | format B | déploiement, compatible Semaphore, Podman ou Docker ; n'écrit ni ne lit aucun secret ; attend que l'application réponde |
+| `deploy/playbook_deploy.yaml` (suite) | format B | sauvegarde le dossier `data`, le compose, le vhost et la version en service avant chaque mise à jour (`sauvegardes/`, 5 gardées) ; dossier des données à l'utilisateur du conteneur |
 | `deploy/playbook_check.yaml` | format B | contrôle en lecture seule après déploiement, version en service comprise |
+| `deploy/playbook_retour.yaml` | format B | retour à la version précédente, données comprises, depuis la dernière sauvegarde ; rien n'est effacé (`data.abandonnee_<date>`) |
+| `docs/support.md` | durable | fiche du support : une réponse par symptôme, chaque code d'erreur couvert ; réservée à la DSI |
+| `build/support.json` | durable | la fiche du support lue par le contrôle, pour l'assistant du support (skill d'entretien) |
+| `build/inventaire.json` | tous | inventaire de non-régression de la version livrée (et de la précédente) |
+| `tests/reference/` | durable | jeu de référence : entrées fictives et sorties attendues |
+| `tests/assistant/questions.md` | si assistant | questions d'essai de l'assistant « Une question ? » |
 | `deploy/Dockerfile.exemple` | format B | modèle d'image construite sur place (figée, non root) |
 | `docs/decisions.md` | tous | choix techniques et leur raison |
 | `dist/<nom>_vX.Y.Z.zip.sha256` | tous | empreinte du paquet, à comparer après tout transfert |
