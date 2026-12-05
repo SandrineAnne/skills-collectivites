@@ -210,16 +210,16 @@ class Essai:
             nom = 'clair' if theme == 'light' else 'sombre'
             self.page.emulate_media(color_scheme=theme)
             mesures = {}
-            self.page.keyboard.press('Shift')         # le contour n'apparaît qu'au clavier (:focus-visible)
+            self.page.keyboard.press('Tab')           # le contour n'apparaît qu'au clavier (:focus-visible) ; Firefox ne compte pas Maj seule
             mesures['bouton « ? Prise en main »'] = self.page.evaluate(MESURE_FOCUS, '[data-tuto="aide"]')
             self.page.click('[data-tuto="aide"]')
             self.attendre(200)
-            self.page.keyboard.press('Shift')
+            self.page.keyboard.press('Tab')
             mesures['boutons de la fenêtre d’accueil'] = self.page.evaluate(MESURE_FOCUS, '#pem-go-visite')
             self.page.keyboard.press('Escape')
             self.page.evaluate('PriseEnMain.ouvrirGuide(0)')
             if self.largeur > LARGEUR_MENU_GUIDE:
-                self.page.keyboard.press('Shift')
+                self.page.keyboard.press('Tab')
                 mesures['menu du guide (fond grisé)'] = self.page.evaluate(MESURE_FOCUS, '#pem-guide nav [data-ch="0"]')
             self.page.keyboard.press('Escape')
             self.attendre(150)
@@ -400,7 +400,7 @@ class Essai:
         self.page.click('#pem-as-btn')
         self.attendre(200)
         for sel, quoi in (('#pem-as-q', 'zone de question'), ('#pem-as-fil .pem-as-puce', 'sujets proposés'), ('.pem-as-envoyer', 'bouton « Envoyer »')):
-            self.page.keyboard.press('Shift')
+            self.page.keyboard.press('Tab')
             m = self.page.evaluate(MESURE_FOCUS, sel)
             rapport = contraste(m['couleur'], m['fond']) if m and m['style'] != 'none' else 0.0
             self.verifier(rapport >= CONTRASTE_MINI, f'assistant : contour de focus lisible sur {quoi} ({rapport:.2f} contre 1)')
