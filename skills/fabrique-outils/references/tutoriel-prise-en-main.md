@@ -19,7 +19,7 @@ assets/prise-en-main/exemple-questions.md questions d'essai de l'assistant de l'
 4. **Le guide complet**, en chapitres, imprimable en A4 portrait ; un dernier chapitre « À propos » est ajouté automatiquement (version, référent et suppléant, confidentialité, lien vers la page du wiki).
 5. **Après une mise à jour :** un encadré « Nouveautés de la version x.y », affiché une seule fois.
 
-3 bis. **L'assistant « 💬 Une question ? »** (facultatif, voir plus bas) répond avec les mots de l'agent, en bas à droite de l'écran.
+3 bis. **L'assistant « Une question ? »** (facultatif, avec sa mascotte, voir plus bas) répond avec les mots de l'agent, en bas à droite de l'écran.
 
 Après un changement d'usage, même majeur (x.0.0), l'accueil ne revient pas : l'encadré « Nouveautés » suffit, une fois. Pour une refonte complète, le dire dans cet encadré et proposer la visite depuis lui.
 

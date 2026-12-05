@@ -11,7 +11,7 @@
    3. guide complet en chapitres, imprimable en A4 portrait ;
    4. encadré « Nouveautés de la version x.y » une fois après une mise à jour ;
    5. bouton permanent « ? Prise en main » : l'aide reste toujours là, mais sur demande ;
-   6. assistant « 💬 Une question ? » (facultatif) : répond avec les mots de l'agent à partir
+   6. assistant « Une question ? » (facultatif, avec sa mascotte) : répond avec les mots de l'agent à partir
       du guide, de la visite et des questions fournies. Pas d'IA, aucune donnée de l'outil lue,
       la question tapée n'est ni enregistrée ni envoyée.
 
@@ -22,7 +22,7 @@
 (function (global) {
   'use strict';
 
-  const MODULE = '1.3.0';
+  const MODULE = '1.3.1';
   let C = null;                                   // configuration fournie par l'application
   const T = { i: 0, etapes: [], couche: null, raf: 0, retour: null, apres: null, perso: false };
 
@@ -495,6 +495,20 @@
     return res.sort((x, y) => y.score - x.score);
   }
   /* réponse sûre : assez de points, et les mots de la question retrouvés (tous s'il y en a un ou deux, la moitié au-delà) */
+  /* La mascotte des assistants : une bulle de dialogue souriante, la même dans l'outil et chez le support. */
+  let nMascotte = 0;
+  function mascotte(classe) {
+    const id = 'pem-m' + (++nMascotte);
+    return '<svg class="' + (classe || 'pem-mascotte') + '" viewBox="0 0 300 290" aria-hidden="true" focusable="false">' +
+      '<defs><radialGradient id="' + id + '" cx="34%" cy="28%" r="85%"><stop offset="0" stop-color="#FFD866"/><stop offset=".55" stop-color="#FAB40A"/>' +
+      '<stop offset="1" stop-color="#E09300"/></radialGradient></defs>' +
+      '<path d="M70 30h160a50 50 0 0 1 50 50v90a50 50 0 0 1-50 50h-90l-48 36 10-36h-32a50 50 0 0 1-50-50V80a50 50 0 0 1 50-50z" fill="url(#' + id + ')"/>' +
+      '<ellipse cx="92" cy="66" rx="34" ry="16" fill="#fff" opacity=".35" transform="rotate(-18 92 66)"/>' +
+      '<ellipse cx="115" cy="118" rx="17" ry="23" fill="#1d2766"/><ellipse cx="185" cy="118" rx="17" ry="23" fill="#1d2766"/>' +
+      '<circle cx="121" cy="108" r="6" fill="#fff"/><circle cx="191" cy="108" r="6" fill="#fff"/>' +
+      '<ellipse cx="88" cy="154" rx="15" ry="9" fill="#ED6E6C" opacity=".6"/><ellipse cx="212" cy="154" rx="15" ry="9" fill="#ED6E6C" opacity=".6"/>' +
+      '<path d="M122 160Q150 188 178 160" stroke="#1d2766" stroke-width="10" stroke-linecap="round" fill="none"/></svg>';
+  }
   const sure = r => !!r && r.score >= SEUIL && (r.couverture >= 0.999 || (r.nb >= 3 && r.couverture >= 0.5));
 
   /* ----- le panneau ----- */
@@ -503,13 +517,13 @@
     if (document.getElementById('pem-as')) return;
     const as = typeof C.assistant === 'object' ? C.assistant : {};
     document.body.classList.add('pem-avec-assistant');
-    const btn = el('button', 'pem-as-btn', '<span aria-hidden="true">💬</span> ' + esc(as.libelle || 'Une question ?'));
+    const btn = el('button', 'pem-as-btn', mascotte('pem-as-icone') + '<span>' + esc(as.libelle || 'Une question ?') + '</span>');
     btn.type = 'button'; btn.id = 'pem-as-btn'; btn.setAttribute('data-tuto', 'assistant');
     btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'pem-as');
     const p = el('section', 'pem-as'); p.id = 'pem-as'; p.hidden = true;
     p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'false'); p.setAttribute('aria-labelledby', 'pem-as-titre');
     p.innerHTML =
-      '<div class="pem-as-tete"><h2 id="pem-as-titre">' + esc(as.titre || 'Assistant de l’outil') + '</h2>' +
+      '<div class="pem-as-tete">' + mascotte('pem-as-tete-mascotte') + '<h2 id="pem-as-titre">' + esc(as.titre || 'Assistant de l’outil') + '</h2>' +
         '<button type="button" class="pem-as-x" id="pem-as-fermer" aria-label="Fermer l’assistant">×</button>' +
         '<p>Répond à partir du guide de l’outil, sans connexion : rien ne quitte ce poste. Ce n’est pas une IA, il ne voit pas vos chiffres.</p></div>' +
       '<div class="pem-as-fil" id="pem-as-fil" role="log" aria-live="polite" aria-relevant="additions"></div>' +
@@ -541,9 +555,10 @@
     A.panneau.hidden = true; A.bouton.setAttribute('aria-expanded', 'false');
     if (rendreFocus) A.bouton.focus({ preventScroll: true });
   }
-  function bulleAssistant(html) {
-    const b = el('div', 'pem-as-lui', html); A.fil.appendChild(b);
-    const debut = b.previousElementSibling && b.previousElementSibling.classList.contains('pem-as-moi') ? b.previousElementSibling : b;
+  function bulleAssistant(html) {                  // réponse : la mascotte à gauche, la bulle à droite
+    const ligne = el('div', 'pem-as-ligne', mascotte('pem-as-avatar')), b = el('div', 'pem-as-lui', html);
+    ligne.appendChild(b); A.fil.appendChild(ligne);
+    const avant = ligne.previousElementSibling, debut = avant && avant.classList.contains('pem-as-moi') ? avant : ligne;
     A.fil.scrollTop = Math.max(0, debut.offsetTop - 8);   // le début de la réponse reste visible, même longue
     return b;
   }
@@ -724,6 +739,6 @@
       chercher: q => chercher(indexPret(), q, false).slice(0, 5).map(r => ({ titre: r.e.titre, source: r.e.source, score: Math.round(r.score * 100) / 100, couverture: r.couverture, sure: sure(r) })),
       sujets: () => indexPret().docs.length,
     },
-    outils: { normaliser, mots, indexer, chercher, sure },   // réutilisés par l'assistant du support (skill d'entretien)
+    outils: { normaliser, mots, indexer, chercher, sure, mascotte },   // réutilisés par l'assistant du support (skill d'entretien)
   };
 })(window);

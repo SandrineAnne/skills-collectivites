@@ -10,90 +10,89 @@
   :root{--fonce:#1f2b6c;--or:#FAB40A;--fond:#f4f6fa;--carte:#fff;--texte:#1d2433;--discret:#545c70;--ligne:#d9dee8;--bord:#737c90;--accent:#283583;color-scheme:light dark}
   @media (prefers-color-scheme: dark){:root{--fond:#1b1f2a;--carte:#252a37;--texte:#eef1f7;--discret:#b3bbcc;--ligne:#3a4152;--bord:#8d96ab;--accent:#a9b6ff}}
   *{box-sizing:border-box}
-  body{margin:0;font:15px/1.55 Arial,Helvetica,sans-serif;background:var(--fond);color:var(--texte)}
-  header{background:var(--fonce);color:#fff;padding:18px 24px 16px;border-bottom:4px solid var(--or)}
-  header h1{margin:0 0 4px;font-size:21px}
-  header p{margin:0;color:#e4e7f3;font-size:13.5px}
-  main{max-width:1100px;margin:0 auto;padding:18px 20px 40px}
-  .avertissement{background:var(--carte);border-left:6px solid var(--or);padding:10px 14px;margin:0 0 14px;font-weight:700}
-  form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;background:var(--carte);border:1px solid var(--ligne);border-radius:12px;padding:14px 16px}
-  label{display:block;font-weight:700;font-size:13.5px;margin-bottom:4px}
-  select,input[type=text]{width:100%;font:inherit;padding:9px 11px;border:1px solid var(--bord);border-radius:9px;background:var(--carte);color:var(--texte)}
-  .question{grid-column:1/-1;display:flex;gap:10px;align-items:flex-end}
-  .question div{flex:1}
-  button{font:inherit;font-weight:700;cursor:pointer;border-radius:9px;padding:9px 16px;border:1px solid var(--bord);background:var(--carte);color:var(--texte)}
-  button.pri{background:var(--fonce);border-color:var(--fonce);color:#fff}
+  html,body{height:100%}
+  body{margin:0;font:15px/1.55 Arial,Helvetica,sans-serif;background:var(--fond);color:var(--texte);display:flex;flex-direction:column}
+  .tete{background:var(--fonce);color:#fff;border-bottom:4px solid var(--or);padding:14px 20px 12px}
+  .tete-dedans{max-width:900px;margin:0 auto;display:flex;gap:14px;align-items:center}
+  .tete svg{width:58px;height:56px;flex:none;transform:rotate(-6deg)}
+  .tete h1{margin:0;font-size:20px;line-height:1.25}
+  .tete p{margin:2px 0 0;color:#e4e7f3;font-size:13.5px}
+  .barre{background:var(--carte);border-bottom:1px solid var(--ligne);padding:10px 20px}
+  .barre-dedans{max-width:900px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
+  .barre label{display:block;font-weight:700;font-size:12.5px;color:var(--discret);margin-bottom:3px}
+  .barre select{font:inherit;padding:7px 10px;border:1px solid var(--bord);border-radius:9px;background:var(--carte);color:var(--texte);max-width:100%}
+  .barre .bouts{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+  button{font:inherit;font-weight:700;cursor:pointer;border-radius:999px;padding:7px 14px;border:1px solid var(--bord);background:var(--carte);color:var(--texte)}
+  button.pri{background:var(--fonce);border-color:var(--fonce);color:#fff;border-radius:10px;padding:10px 18px}
   button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-  #resultat{margin-top:16px}
-  .carte{background:var(--carte);border:1px solid var(--ligne);border-radius:12px;padding:16px 20px;margin-bottom:12px}
-  .carte > button{margin-top:12px}
-  .carte h2{margin:0 0 4px;font-size:19px;color:var(--accent)}
-  .meta{color:var(--discret);font-size:13.5px;margin:0 0 12px}
-  dl{margin:0;display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:8px 16px}
-  dt{font-weight:700;color:var(--discret)}
+  main{flex:1 1 auto;overflow-y:auto;padding:18px 20px 8px}
+  #fil{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+  .moi{align-self:flex-end;max-width:80%;background:var(--fonce);color:#fff;border-radius:16px 4px 16px 16px;padding:10px 15px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .ligne{display:flex;gap:10px;align-items:flex-start}
+  .ligne > svg{width:40px;height:39px;flex:none;margin-top:2px}
+  .bulle{background:var(--carte);border:1px solid var(--ligne);border-radius:4px 16px 16px 16px;padding:12px 16px;max-width:calc(100% - 50px);overflow-wrap:anywhere}
+  .bulle > :first-child{margin-top:0}.bulle > :last-child{margin-bottom:0}
+  .bulle p{margin:0 0 6px}
+  .bulle h2{margin:0 0 2px;font-size:17px;line-height:1.3;color:var(--accent)}
+  .source{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--fonce);background:#fdf0cc;border-radius:999px;padding:2px 10px;margin-bottom:6px}
+  @media (prefers-color-scheme: dark){.source{background:#4a3d12;color:#ffe08a}}
+  .meta{color:var(--discret);font-size:13px;margin:0 0 8px}
+  dl{margin:0;display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:6px 14px}
+  dt{font-weight:700;color:var(--discret);font-size:13.5px}
   dd{margin:0;white-space:pre-line}
   dd.faire{font-weight:700;border-left:4px solid var(--or);padding-left:10px}
-  .pistes{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
-  .pistes button{font-weight:400;border-radius:999px;text-align:left}
-  .mini{color:var(--discret);font-size:13.5px}
-  details{background:var(--carte);border:1px solid var(--ligne);border-radius:12px;padding:0 16px;margin-top:12px}
-  summary{cursor:pointer;font-weight:700;padding:12px 0}
-  pre{white-space:pre-wrap;font:13.5px/1.5 Consolas,monospace;margin:0 0 12px}
-  ul.journal{margin:0 0 12px;padding-left:20px}
-  footer{max-width:1100px;margin:0 auto;padding:0 20px 24px;color:var(--discret);font-size:12.5px}
+  .bulle ul{margin:4px 0 6px;padding-left:20px}
+  .bulle code{font:13px Consolas,monospace;background:var(--fond);padding:1px 5px;border-radius:5px}
+  .puces{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .puces button{font-weight:400;text-align:left;color:var(--accent)}
+  .mini{color:var(--discret);font-size:13px;margin:8px 0 2px}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  details{margin-top:8px}
+  summary{cursor:pointer;font-weight:700}
+  pre{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;margin:6px 0 0}
+  .saisie{background:var(--carte);border-top:1px solid var(--ligne);padding:10px 20px 12px}
+  .saisie-dedans{max-width:900px;margin:0 auto;display:flex;gap:10px}
+  .saisie input{flex:1;min-width:0;font:inherit;padding:11px 13px;border:1px solid var(--bord);border-radius:10px;background:var(--carte);color:var(--texte)}
+  .saisie input::placeholder{color:var(--discret);opacity:1}
+  .avert{max-width:900px;margin:0 auto 6px;font-size:12.5px;color:var(--discret)}
+  footer{font-size:12px;color:var(--discret);padding:0 20px 8px;max-width:940px;margin:0 auto;width:100%}
   .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  @media (max-width:700px){form{grid-template-columns:1fr}dl{grid-template-columns:1fr}.question{flex-direction:column;align-items:stretch}}
-  @media print{form,.pistes,button,#sans-reponse{display:none!important}body{background:#fff}}
+  .court{display:none}
+  @media (max-width:700px){dl{grid-template-columns:1fr}dt{margin-top:4px}.moi{max-width:90%}.saisie input{font-size:16px}}
+  @media (max-width:700px),(max-height:640px){
+    .tete{padding:8px 12px}.tete svg{width:36px;height:35px}.tete h1{font-size:15px}.tete p.long{display:none}.tete p{font-size:12px}
+    .barre{padding:6px 12px}.barre-dedans{flex-wrap:nowrap;overflow-x:auto;align-items:center}.barre label{display:none}
+    .barre select{max-width:46vw;padding:5px 8px;font-size:14px}.barre .bouts{flex-wrap:nowrap;margin-left:0}.barre button{white-space:nowrap;padding:5px 10px;font-size:13px}
+    main{padding:10px 10px 4px}.saisie{padding:6px 10px 8px}.avert .long{display:none}.avert .court{display:inline}.avert{font-size:11.5px;margin-bottom:4px}
+    button.pri{padding:9px 14px}.ligne > svg{width:30px;height:29px}.bulle{max-width:calc(100% - 38px);padding:10px 12px}
+    .puces button,.actions button:not(.pri){font-size:13px;padding:5px 11px}.puces,.actions{gap:6px}}
+  @media print{.barre,.saisie,.puces,.actions,button{display:none!important}body{display:block;background:#fff}main{overflow:visible}}
 </style>
 </head>
 <body>
-<header>
-  <h1>@TITRE@</h1>
-  <p id="resume"></p>
-  <p>Répond à partir des fiches du support de chaque outil, sans connexion : rien ne quitte ce poste. Ce n'est pas une IA : elle ne devine rien.</p>
-</header>
-<main>
-  <p class="avertissement" id="vieille" hidden></p>
-  <form id="formulaire" autocomplete="off">
-    <div>
-      <label for="outil">Outil concerné</label>
-      <select id="outil"><option value="">Tous les outils</option></select>
-    </div>
-    <div>
-      <label for="version">Version qu'utilise l'agent</label>
-      <select id="version"><option value="">Toutes les versions</option></select>
-    </div>
-    <div class="question">
-      <div>
-        <label for="q">Le problème, avec les mots de l'agent, ou le message d'erreur affiché</label>
-        <input id="q" type="text" maxlength="400" placeholder="Ex. page blanche au démarrage, ou E-IMPORT-01">
-      </div>
-      <button type="submit" class="pri">Chercher</button>
-      <button type="button" id="fiche">Fiche de l'outil</button>
-    </div>
-  </form>
-  <p class="mini">Ne tapez ni nom ni donnée de personne : les questions ne sont pas enregistrées, mais elles peuvent être exportées pour le référent.</p>
-  <section id="resultat" aria-live="polite"></section>
-  <section id="sans-reponse" hidden>
-    <details open>
-      <summary>Questions sans réponse pendant cette séance (<span id="nb-sans">0</span>)</summary>
-      <ul class="journal" id="liste-sans"></ul>
-      <p class="mini">Avant d'envoyer au référent de l'outil : retirer tout nom ou donnée de personne. La réponse sera ajoutée à la fiche du support dans la version suivante.</p>
-      <p><button type="button" id="exporter">Exporter ces questions (fichier texte)</button></p>
-    </details>
-  </section>
-  <details id="changements" hidden>
-    <summary id="titre-changements">Ce qui a changé</summary>
-    <ul class="journal" id="liste-changements"></ul>
-  </details>
-  <details>
-    <summary>Outils couverts</summary>
-    <ul class="journal" id="liste-outils"></ul>
-  </details>
-</main>
-<footer>
-  <details><summary>Accessibilité : non conforme</summary><p>Cette page n'a pas fait l'objet d'un audit d'accessibilité : elle est déclarée non conforme. Elle se parcourt au clavier et avec un lecteur d'écran.</p></details>
-</footer>
+<header class="tete"><div class="tete-dedans" id="tete">
+  <div><h1>@TITRE@</h1><p id="resume"></p>
+  <p class="long">Répond avec les fiches du support et le dossier de chaque outil, sans connexion : rien ne quitte ce poste. Ce n'est pas une IA : il ne devine rien.</p></div>
+</div></header>
+<div class="barre"><div class="barre-dedans">
+  <div><label for="outil">Outil concerné</label><select id="outil"><option value="">Tous les outils</option></select></div>
+  <div><label for="version">Version qu'utilise l'agent</label><select id="version"><option value="">Toutes les versions</option></select></div>
+  <div class="bouts">
+    <button type="button" id="fiche">Fiche de l'outil</button>
+    <button type="button" id="voir-changements">Ce qui a changé</button>
+    <button type="button" id="voir-sans" hidden>Sans réponse (<span id="nb-sans">0</span>)</button>
+  </div>
+</div></div>
+<main><div id="fil" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation avec l'assistant du support"></div></main>
+<form class="saisie" id="formulaire" autocomplete="off">
+  <p class="avert"><span class="long">Ne tapez ni nom ni donnée de personne : les questions ne sont pas enregistrées, mais celles restées sans réponse peuvent être exportées pour le référent.</span><span class="court">Ni nom ni donnée de personne dans vos questions.</span></p>
+  <div class="saisie-dedans">
+    <label for="q" class="vh">Le problème, avec les mots de l'agent, ou le message d'erreur affiché</label>
+    <input id="q" type="text" maxlength="400" enterkeyhint="send" placeholder="Ex. page blanche au démarrage, ou E-IMPORT-01">
+    <button type="submit" class="pri">Envoyer</button>
+  </div>
+</form>
+<footer><details><summary>Accessibilité : non conforme</summary><p>Cette page n'a pas fait l'objet d'un audit d'accessibilité : elle est déclarée non conforme. Elle se parcourt au clavier et avec un lecteur d'écran.</p></details></footer>
 <script type="application/json" id="base-support">@BASE@</script>
 <script>
 @MODULE@
@@ -105,6 +104,7 @@
   const O = window.PriseEnMain.outils;
   const $ = s => document.querySelector(s);
   const el = (tag, cls, texte) => { const e = document.createElement(tag); if (cls) e.className = cls; if (texte != null) e.textContent = texte; return e; };
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nombres = v => String(v || '').split('.').map(x => parseInt(x, 10) || 0);
   function compare(v, borne) {                       // sur la précision de la borne : « jusqu'à 1.4 » couvre 1.4.7
     const a = nombres(v), b = nombres(borne);
@@ -120,129 +120,195 @@
   }
   const liste = t => String(t || '').split(/[,;]/).map(x => x.trim()).filter(Boolean);
   const lignes = t => String(t || '').split(/\n/).map(x => x.trim()).filter(x => x && x.toLowerCase() !== 'aucun');
+  const date = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR');
+  const enLigne = t => t.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+  function md(texte) {                               // Markdown simple, échappé d'abord : jamais de HTML venu des fiches
+    let html = '', ouverte = false;
+    esc(texte).split('\n').forEach(l => {
+      const item = l.match(/^\s*(?:[-*]|\d+[.)])\s+(.*)$/);
+      if (item) { if (!ouverte) { html += '<ul>'; ouverte = true; } html += '<li>' + enLigne(item[1]) + '</li>'; return; }
+      if (ouverte) { html += '</ul>'; ouverte = false; }
+      if (/^\s*\|?\s*:?-{3,}/.test(l)) return;
+      const titre = l.match(/^#{1,6}\s+(.*)$/);
+      if (titre) { html += '<p><b>' + enLigne(titre[1]) + '</b></p>'; return; }
+      if (/^\s*\|/.test(l)) { html += '<p>' + enLigne(l.split('|').map(x => x.trim()).filter(Boolean).join(' · ')) + '</p>'; return; }
+      if (l.trim()) html += '<p>' + enLigne(l) + '</p>';
+    });
+    return html + (ouverte ? '</ul>' : '');
+  }
 
-  /* ----- ce que sait l'assistant ----- */
+  /* ----- ce que sait l'assistant : réponses du support et dossier de chaque outil ----- */
   const ENTREES = [];
   B.outils.forEach((o, io) => {
-    (o.entrees || []).forEach(e => ENTREES.push({
-      titre: e.titre, variantes: liste(e.motsCles).concat(lignes(e.messages)), motsCles: o.nom + ' ' + (e.symptome || ''),
-      texteIndex: [e.causes, e.verifier, e.faire, e.reponse].join(' '), r: '', outil: io, entree: e, poids: 1 }));
-    ENTREES.push({ titre: 'Fiche de l’outil ' + o.nom, variantes: ['référent ' + o.nom, 'version de ' + o.nom, 'où est ' + o.nom,
+    (o.entrees || []).forEach(e => ENTREES.push({ type: 'reponse', titre: e.titre, variantes: liste(e.motsCles).concat(lignes(e.messages)),
+      motsCles: o.nom + ' ' + (e.symptome || ''), texteIndex: [e.causes, e.verifier, e.faire, e.reponse].join(' '), r: '', outil: io, entree: e, poids: 1.15 }));
+    ENTREES.push({ type: 'fiche', titre: 'Fiche de l’outil ' + o.nom, variantes: ['référent ' + o.nom, 'version de ' + o.nom, 'où est ' + o.nom,
       'redémarrer ' + o.nom, 'journaux de ' + o.nom, 'retour arrière ' + o.nom, o.dossier], motsCles: Object.keys(o.entete || {}).join(' '),
-      texteIndex: Object.values(o.entete || {}).join(' '), r: '', outil: io, fiche: true, poids: 0.9 });
+      texteIndex: Object.values(o.entete || {}).join(' '), r: '', outil: io, poids: 0.95 });
+    (o.regles || []).forEach(g => ENTREES.push({ type: 'regle', titre: 'Règle ' + g.id + ' — ' + g.texte.slice(0, 90) + (g.texte.length > 90 ? '…' : ''),
+      variantes: [g.id, 'règle ' + g.id], motsCles: o.nom + ' règle de gestion', texteIndex: g.texte, r: '', outil: io, regle: g, poids: 1 }));
+    (o.versions || []).forEach(v => ENTREES.push({ type: 'version', titre: 'Version ' + v.version + ' — ce qui a changé',
+      variantes: ['version ' + v.version, 'nouveautés ' + v.version, 'changements ' + v.version.split('.').slice(0, 2).join('.')],
+      motsCles: o.nom + ' quoi de neuf nouveauté', texteIndex: v.texte, r: '', outil: io, version: v, poids: 0.9 }));
+    (o.passages || []).forEach(d => ENTREES.push({ type: 'dossier', titre: d.titre, contexte: d.doc + ' ' + o.nom, motsCles: d.doc,
+      texteIndex: d.texte, r: '', outil: io, dossier: d, poids: 0.85 }));
   });
   const I = O.indexer(ENTREES, B.synonymes || []);
   const sansReponse = [];
-
-  /* ----- en-tête, filtres, changements ----- */
-  const date = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR');
   const total = B.outils.reduce((s, o) => s + (o.entrees || []).length, 0);
-  $('#resume').textContent = 'Base du ' + date(B.genere) + ' · ' + B.outils.length + ' outil(s) · ' + total + ' réponse(s)';
-  const age = (Date.now() - new Date(B.genere + 'T12:00:00')) / 864e5;
-  if (age > 30) { $('#vieille').hidden = false; $('#vieille').textContent = 'Cette base date du ' + date(B.genere) + ' : vérifiez qu’il n’en existe pas une plus récente.'; }
-  B.outils.forEach((o, io) => {
-    const opt = el('option', null, o.nom + ' (v' + o.version + ')'); opt.value = String(io); $('#outil').appendChild(opt);
-    const li = el('li', null, o.nom + ' — version ' + o.version + ' — fiche du ' + date(o.date) + ' — ' + (o.entrees || []).length + ' réponse(s)');
-    $('#liste-outils').appendChild(li);
-  });
-  if (B.changements && B.changements.lignes && B.changements.lignes.length) {
-    $('#changements').hidden = false;
-    $('#titre-changements').textContent = 'Ce qui a changé depuis la base du ' + date(B.changements.depuis) + ' (' + B.changements.lignes.length + ')';
-    B.changements.lignes.forEach(t => $('#liste-changements').appendChild(el('li', null, t)));
+  const pages = B.outils.reduce((s, o) => s + (o.regles || []).length + (o.versions || []).length + (o.passages || []).length, 0);
+  $('#tete').insertAdjacentHTML('afterbegin', O.mascotte());
+  $('#resume').textContent = 'Base du ' + date(B.genere) + ' · ' + B.outils.length + ' outil(s) · ' + total + ' réponse(s) du support · ' + pages + ' passage(s) des dossiers';
+
+  /* ----- la conversation ----- */
+  const fil = $('#fil');
+  function defiler(n) { const m = document.querySelector('main'); m.scrollTop = Math.max(0, n.offsetTop - m.offsetTop - 12); }
+  function moi(t) { const b = el('div', 'moi', t); fil.appendChild(b); return b; }
+  function recaler(b) {                             // la question et le début de la réponse restent visibles
+    const ligne = b.parentElement, avant = ligne.previousElementSibling;
+    defiler(avant && avant.classList.contains('moi') ? avant : ligne);
   }
+  function lui(html) {
+    const ligne = el('div', 'ligne'); ligne.innerHTML = O.mascotte();
+    const b = el('div', 'bulle'); if (html) b.innerHTML = html;
+    ligne.appendChild(b); fil.appendChild(ligne); recaler(b);
+    return b;
+  }
+  function bouton(zone, texte, fn, cls) { const b = el('button', cls || null, texte); b.type = 'button'; b.addEventListener('click', () => fn(b)); zone.appendChild(b); return b; }
+  function puces(b, items, titre) {                  // items : textes à poser, ou résultats { e } à montrer
+    if (!items.length) return;
+    if (titre) b.appendChild(el('p', 'mini', titre));
+    const z = el('div', 'puces');
+    items.forEach(x => bouton(z, typeof x === 'string' ? x : x.e.titre + (B.outils.length > 1 && x.e.outil != null ? ' — ' + B.outils[x.e.outil].nom : ''),
+      () => (typeof x === 'string' ? poser(x) : (moi(x.e.titre), montrer([x])))));
+    b.appendChild(z);
+  }
+  function champ(dl, titre, valeur, classe) {
+    if (!valeur || !String(valeur).trim()) return;
+    dl.appendChild(el('dt', null, titre)); dl.appendChild(el('dd', classe || null, valeur));
+  }
+  function copier(texte, b) {
+    const z = document.createElement('textarea'); z.value = texte; z.style.position = 'fixed'; z.style.opacity = '0';
+    document.body.appendChild(z); z.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    z.remove(); b.textContent = ok ? 'Copié' : 'Copie impossible : sélectionner le texte'; $('#q').focus();
+  }
+  function reponse(b, x) {
+    const e = x.entree, o = B.outils[x.outil];
+    b.appendChild(el('span', 'source', 'Fiche du support'));
+    b.appendChild(el('h2', null, e.titre)); b.appendChild(el('p', 'meta', o.nom + ' · ' + versions(e)));
+    const dl = el('dl');
+    champ(dl, 'Ce que dit l’agent', e.symptome); champ(dl, 'Message affiché', lignes(e.messages).join('\n'));
+    champ(dl, 'Causes probables', e.causes); champ(dl, 'Vérifier', e.verifier); champ(dl, 'Faire', e.faire, 'faire');
+    champ(dl, 'Réponse à donner à l’agent', e.reponse); champ(dl, 'Transmettre à', e.transmettre); champ(dl, 'Procédure', e.playbook);
+    b.appendChild(dl);
+    if (e.reponse) { const a = el('div', 'actions'); bouton(a, 'Copier la réponse pour l’agent', bt => copier(e.reponse, bt), 'pri'); b.appendChild(a); }
+  }
+  function fiche(b, io) {
+    const o = B.outils[io];
+    b.appendChild(el('span', 'source', 'Fiche de l’outil'));
+    b.appendChild(el('h2', null, o.nom)); b.appendChild(el('p', 'meta', 'Version en service : ' + o.version + ' · dossier du ' + date(o.date)));
+    const dl = el('dl'); Object.keys(o.entete || {}).forEach(k => champ(dl, k, o.entete[k])); b.appendChild(dl);
+    if (o.nouveautes) { const d = el('details'); d.appendChild(el('summary', null, 'Nouveautés de cette version')); d.appendChild(el('pre', null, o.nouveautes)); b.appendChild(d); }
+    puces(b, (o.entrees || []).map(e => ({ e: ENTREES.find(x => x.entree === e) })), 'Réponses de sa fiche du support :');
+  }
+  function passage(b, x) {                          // règle de la SPEC, version du journal, section du dossier
+    const o = B.outils[x.outil];
+    if (x.type === 'regle') {
+      b.appendChild(el('span', 'source', 'SPEC · règle ' + x.regle.id)); b.appendChild(el('h2', null, x.regle.id));
+      b.appendChild(el('p', 'meta', o.nom)); b.insertAdjacentHTML('beforeend', md(x.regle.texte));
+    } else if (x.type === 'version') {
+      b.appendChild(el('span', 'source', 'Journal des versions')); b.appendChild(el('h2', null, 'Version ' + x.version.version));
+      b.appendChild(el('p', 'meta', o.nom + (x.version.date ? ' · ' + x.version.date : ''))); b.insertAdjacentHTML('beforeend', md(x.version.texte));
+    } else {
+      b.appendChild(el('span', 'source', x.dossier.doc)); b.appendChild(el('h2', null, x.dossier.titre));
+      b.appendChild(el('p', 'meta', o.nom + ' · ' + x.dossier.fichier)); b.insertAdjacentHTML('beforeend', md(x.dossier.texte));
+    }
+  }
+  function montrer(R) {
+    const x = R[0].e, b = lui('');
+    if (x.type === 'reponse') reponse(b, x); else if (x.type === 'fiche') fiche(b, x.outil); else passage(b, x);
+    puces(b, R.slice(1), 'Autres pistes :'); recaler(b);
+  }
+  function noterSansReponse(q) {
+    const o = B.outils[$('#outil').value];
+    sansReponse.push((o ? '[' + o.nom + ($('#version').value ? ' ' + $('#version').value : '') + '] ' : '') + q);
+    $('#voir-sans').hidden = false; $('#nb-sans').textContent = String(sansReponse.length);
+  }
+  function exporter() {
+    const texte = 'Questions sans réponse — assistant du support, base du ' + date(B.genere) + '\n(à relire : aucun nom ni donnée de personne)\n\n' + sansReponse.map(q => '- ' + q).join('\n') + '\n';
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texte], { type: 'text/plain;charset=utf-8' }));
+    a.download = 'questions-sans-reponse-' + new Date().toISOString().slice(0, 10) + '.txt'; document.body.appendChild(a); a.click(); a.remove();
+  }
+  function montrerSansReponse() {
+    const b = lui('<p>Questions restées sans réponse pendant cette séance :</p>');
+    const ul = el('ul'); sansReponse.forEach(q => ul.appendChild(el('li', null, q))); b.appendChild(ul);
+    b.appendChild(el('p', 'mini', 'Avant d’envoyer au référent de l’outil : retirer tout nom ou donnée de personne. La réponse sera ajoutée à la fiche du support dans la version suivante.'));
+    const a = el('div', 'actions'); bouton(a, 'Exporter ces questions (fichier texte)', exporter, 'pri'); b.appendChild(a); recaler(b);
+  }
+  function chercher(q) {
+    const outil = $('#outil').value, v = $('#version').value;
+    return O.chercher(I, q, false).filter(r => (outil === '' || String(r.e.outil) === outil) && (r.e.type !== 'reponse' || concerne(r.e.entree, v)));
+  }
+  function poser(q) {
+    q = String(q).slice(0, 400); moi(q);
+    const n = O.normaliser(q);
+    if (/^(bonjour|salut|hello|bonsoir)\b/.test(n) && n.split(' ').length <= 3) { accueil(true); return; }
+    if (/^(merci|super|parfait|top|ok)\b/.test(n) && n.split(' ').length <= 3) { lui('<p>Avec plaisir. Une autre question ?</p>'); return; }
+    const R = chercher(q);
+    if (R.length && O.sure(R[0])) { montrer([R[0]].concat(R.slice(1, 4).filter(r => r.score >= R[0].score * 0.5))); return; }
+    const b = lui('<p><b>Je n’ai pas de réponse sûre</b> dans les fiches ni dans les dossiers.</p><p>Essayez avec d’autres mots ou le message exact, choisissez l’outil, ou transmettez au référent. Votre question est notée pour être exportée.</p>');
+    puces(b, R.slice(0, 3), R.length ? 'Les pistes les plus proches :' : '');
+    const a = el('div', 'actions'); bouton(a, 'Voir les questions sans réponse', montrerSansReponse); b.appendChild(a);
+    noterSansReponse(q); recaler(b);
+  }
+  function changements() {
+    const c = B.changements;
+    if (!c || !c.lignes || !c.lignes.length) { lui('<p>Rien n’a changé depuis la base précédente.</p>'); return; }
+    const b = lui('<p><b>Ce qui a changé depuis la base du ' + esc(date(c.depuis)) + '</b></p>');
+    const ul = el('ul'); c.lignes.forEach(t => ul.appendChild(el('li', null, t))); b.appendChild(ul); recaler(b);
+  }
+  function accueil(court) {
+    const b = lui(court ? '<p>Bonjour ! Que se passe-t-il ?</p>' : '<p>Bonjour ! Décrivez le problème <b>avec les mots de l’agent</b>, ou tapez <b>le message d’erreur</b> affiché. Choisissez l’outil et sa version si vous les connaissez.</p>');
+    const vus = new Set(), sujets = [];
+    B.outils.forEach(o => { const e = (o.entrees || [])[0]; if (e && !vus.has(e.titre)) { vus.add(e.titre); sujets.push(e.titre); } });
+    puces(b, sujets.slice(0, 4));
+    const a = el('div', 'actions'); bouton(a, 'Ce qui a changé', changements);
+    B.outils.slice(0, 3).forEach((o, io) => bouton(a, 'Fiche : ' + o.nom, () => { moi('Fiche de l’outil ' + o.nom); montrer([{ e: { type: 'fiche', outil: io } }]); }));
+    b.appendChild(a);
+  }
+
+  /* ----- filtres et boutons ----- */
+  B.outils.forEach((o, io) => { const opt = el('option', null, o.nom + ' (v' + o.version + ')'); opt.value = String(io); $('#outil').appendChild(opt); });
   $('#outil').addEventListener('change', () => {
     const s = $('#version'); s.innerHTML = ''; s.appendChild(el('option', null, 'Toutes les versions')).value = '';
     const o = B.outils[$('#outil').value];
-    if (!o) return;
+    if (!o) { lui('<p>Je cherche de nouveau dans <b>tous les outils</b>.</p>'); return; }
     const vues = new Set([o.version]);
     (o.entrees || []).forEach(e => { if (e.depuis) vues.add(e.depuis); if (e.jusqua) vues.add(e.jusqua); });
     [...vues].sort((a, b) => compare(b, a) || b.length - a.length).forEach(v => {
       const opt = el('option', null, v + (v === o.version ? ' (en service)' : '')); opt.value = v; s.appendChild(opt);
     });
+    const b = lui('<p>Outil : <b>' + esc(o.nom) + '</b>, version ' + esc(o.version) + ' en service. Je ne cherche plus que dans sa fiche du support et son dossier.</p>');
+    puces(b, (o.entrees || []).slice(0, 5).map(e => e.titre));
   });
-
-  /* ----- réponses ----- */
-  function champ(dl, titre, valeur, classe) {
-    if (!valeur || !String(valeur).trim()) return;
-    dl.appendChild(el('dt', null, titre)); dl.appendChild(el('dd', classe || null, valeur));
-  }
-  function copier(texte, bouton) {
-    const z = document.createElement('textarea'); z.value = texte; z.style.position = 'fixed'; z.style.opacity = '0';
-    document.body.appendChild(z); z.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-    z.remove(); bouton.textContent = ok ? 'Copié' : 'Copie impossible : sélectionner le texte';
-  }
-  function carteReponse(r) {
-    const e = r.e.entree, o = B.outils[r.e.outil], c = el('article', 'carte');
-    c.appendChild(el('h2', null, e.titre));
-    c.appendChild(el('p', 'meta', o.nom + ' · ' + versions(e)));
-    const dl = el('dl');
-    champ(dl, 'Ce que dit l’agent', e.symptome); champ(dl, 'Message affiché', lignes(e.messages).join('\n'));
-    champ(dl, 'Causes probables', e.causes); champ(dl, 'Vérifier', e.verifier); champ(dl, 'Faire', e.faire, 'faire');
-    champ(dl, 'Réponse à donner à l’agent', e.reponse); champ(dl, 'Transmettre à', e.transmettre); champ(dl, 'Procédure', e.playbook);
-    c.appendChild(dl);
-    if (e.reponse) { const b = el('button', null, 'Copier la réponse pour l’agent'); b.type = 'button'; b.addEventListener('click', () => copier(e.reponse, b)); c.appendChild(b); }
-    return c;
-  }
-  function carteOutil(io) {
-    const o = B.outils[io], c = el('article', 'carte');
-    c.appendChild(el('h2', null, o.nom));
-    c.appendChild(el('p', 'meta', 'Version en service : ' + o.version + ' · fiche du ' + date(o.date)));
-    const dl = el('dl');
-    Object.keys(o.entete || {}).forEach(k => champ(dl, k, o.entete[k]));
-    c.appendChild(dl);
-    if (o.nouveautes) { const d = el('details'); d.appendChild(el('summary', null, 'Nouveautés de cette version')); d.appendChild(el('pre', null, o.nouveautes)); c.appendChild(d); }
-    const p = el('div', 'pistes');
-    (o.entrees || []).forEach(e => { const b = el('button', null, e.titre); b.type = 'button'; b.addEventListener('click', () => montrer([{ e: ENTREES.find(x => x.entree === e) }])); p.appendChild(b); });
-    if (p.childNodes.length) { c.appendChild(el('p', 'mini', 'Réponses de cette fiche :')); c.appendChild(p); }
-    return c;
-  }
-  function pistes(zone, R, titre) {
-    if (!R.length) return;
-    zone.appendChild(el('p', 'mini', titre));
-    const p = el('div', 'pistes');
-    R.forEach(r => {
-      const b = el('button', null, r.e.titre + (r.e.fiche ? '' : ' — ' + B.outils[r.e.outil].nom)); b.type = 'button';
-      b.addEventListener('click', () => montrer([r])); p.appendChild(b);
-    });
-    zone.appendChild(p);
-  }
-  function montrer(R) {
-    const zone = $('#resultat'); zone.innerHTML = '';
-    zone.appendChild(R[0].e.fiche ? carteOutil(R[0].e.outil) : carteReponse(R[0]));
-    pistes(zone, R.slice(1), 'Autres pistes :');
-  }
-  function noterSansReponse(q) {
-    const o = B.outils[$('#outil').value];
-    sansReponse.push((o ? '[' + o.nom + (($('#version').value) ? ' ' + $('#version').value : '') + '] ' : '') + q);
-    $('#sans-reponse').hidden = false; $('#nb-sans').textContent = String(sansReponse.length);
-    $('#liste-sans').appendChild(el('li', null, sansReponse[sansReponse.length - 1]));
-  }
-  function chercher(q) {
-    const outil = $('#outil').value, v = $('#version').value;
-    return O.chercher(I, q, false).filter(r => (outil === '' || String(r.e.outil) === outil) && (r.e.fiche || concerne(r.e.entree, v)));
-  }
-  $('#formulaire').addEventListener('submit', ev => {
-    ev.preventDefault();
-    const q = $('#q').value.trim();
-    if (!q) { if ($('#outil').value !== '') montrer([{ e: { fiche: true, outil: +$('#outil').value } }]); return; }
-    const R = chercher(q);
-    if (R.length && O.sure(R[0])) { montrer([R[0]].concat(R.slice(1, 5).filter(r => r.score >= R[0].score * 0.5))); return; }
-    const zone = $('#resultat'); zone.innerHTML = '';
-    const c = el('article', 'carte'); c.appendChild(el('h2', null, 'Pas de réponse sûre dans les fiches'));
-    c.appendChild(el('p', null, 'Essayez avec d’autres mots ou le message exact, choisissez l’outil, ou transmettez au référent de l’outil. La question est notée plus bas pour être exportée.'));
-    zone.appendChild(c); pistes(zone, R.slice(0, 4), 'Les pistes les plus proches :');
-    noterSansReponse(q);
+  $('#version').addEventListener('change', () => {
+    const v = $('#version').value;
+    lui(v ? '<p>Version de l’agent : <b>' + esc(v) + '</b>. Je n’affiche que les réponses valables pour elle.</p>' : '<p>Je montre les réponses de <b>toutes les versions</b>.</p>');
   });
   $('#fiche').addEventListener('click', () => {
-    if ($('#outil').value === '') { $('#outil').focus(); return; }
-    montrer([{ e: { fiche: true, outil: +$('#outil').value } }]);
+    if ($('#outil').value === '') { lui('<p>Choisissez d’abord l’outil dans la liste « Outil concerné ».</p>'); $('#outil').focus(); return; }
+    const io = +$('#outil').value; moi('Fiche de l’outil ' + B.outils[io].nom); montrer([{ e: { type: 'fiche', outil: io } }]);
   });
-  $('#exporter').addEventListener('click', () => {
-    const texte = 'Questions sans réponse — assistant du support, base du ' + date(B.genere) + '\n(à relire : aucun nom ni donnée de personne)\n\n' + sansReponse.map(q => '- ' + q).join('\n') + '\n';
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texte], { type: 'text/plain;charset=utf-8' }));
-    a.download = 'questions-sans-reponse-' + new Date().toISOString().slice(0, 10) + '.txt'; document.body.appendChild(a); a.click(); a.remove();
-  });
-  window.AssistantSupport = { chercher: q => chercher(q).slice(0, 3).map(r => ({ titre: r.e.titre, outil: r.e.fiche ? null : B.outils[r.e.outil].nom, sure: O.sure(r) })), base: B };
+  $('#voir-changements').addEventListener('click', () => { moi('Ce qui a changé'); changements(); });
+  $('#voir-sans').addEventListener('click', montrerSansReponse);
+  $('#formulaire').addEventListener('submit', ev => { ev.preventDefault(); const q = $('#q').value.trim(); if (!q) return; $('#q').value = ''; poser(q); });
+  const age = (Date.now() - new Date(B.genere + 'T12:00:00')) / 864e5;
+  accueil(false);
+  if (age > 30) lui('<p><b>Attention :</b> cette base date du ' + esc(date(B.genere)) + '. Vérifiez qu’il n’en existe pas une plus récente.</p>');
+  window.AssistantSupport = {
+    chercher: q => chercher(q).slice(0, 3).map(r => ({ titre: r.e.titre, type: r.e.type, outil: r.e.outil == null ? null : B.outils[r.e.outil].nom, sure: O.sure(r) })),
+    poser, base: B,
+  };
 })();
 </script>
 </body>

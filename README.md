@@ -1,6 +1,6 @@
 # Fabriquer et entretenir des outils avec l’IA — deux skills Claude
 
-**Version 0.3.0 · ébauche publique · à tester, critiquer, améliorer.**
+**Version 0.4.0 · ébauche publique · à tester, critiquer, améliorer.**
 
 Avec Claude, un agent peut fabriquer lui-même, en quelques heures, l’outil dont son service a besoin. Entretenir cet outil dure des années. Ces deux skills génériques encadrent les deux temps, pour toute collectivité ou administration qui veut laisser ses agents créer sans renoncer à la sûreté. Elles sont nées d’un premier usage au Département du Loiret ; nous les partageons pour que d’autres les essaient et nous aident à les améliorer.
 
@@ -21,7 +21,7 @@ Un même dossier suit chaque outil de la fabrication à l’entretien.
 - **Libérer la création, cadrer sans freiner.** Le socle de sûreté s’applique toujours, même à un brouillon : aucun secret dans le code, aucune donnée réelle de personne, aucun appel vers Internet non déclaré, aucun code dangereux. Le reste (documentation, tests, composants à jour) n’est exigé que lorsque l’outil est installé pour d’autres.
 - **Accessible, même petit.** Tout outil partagé est construit pour être utilisable par une personne handicapée (clavier, lecteur d’écran, contrastes, zoom), et affiche « Accessibilité : non conforme » tant qu’aucun audit RGAA ne dit mieux : c’est ce que demande la loi, y compris pour les outils internes.
 - **Aidé sans être dérangé.** Le tutoriel ne s’ouvre seul qu’à la première utilisation ; ensuite un bouton. Quand c’est utile, un assistant « Une question ? » répond avec les mots de l’agent et montre l’endroit sur l’écran : 100 % local, sans IA, rien ne quitte le poste.
-- **Le support répond seul.** Chaque outil durable a sa fiche du support ; une page 100 % locale les rassemble pour la DSI et se met à jour à chaque version.
+- **Le support répond seul.** Chaque outil durable a sa fiche du support ; un assistant du support 100 % local, de la même famille que celui des agents, les rassemble pour la DSI avec le dossier de fabrication de chaque outil (règles, versions, exploitation, incidents) et se met à jour à chaque version.
 - **Zéro régression.** Modifier, jamais réécrire : ce qui disparaît sans être annoncé est refusé ; sorties de référence, dates limites et barèmes datés sont vérifiés ; les données sont sauvegardées avant chaque mise à jour et le retour arrière les remet.
 - **La méthode suit le risque, pas la durée.** Un curseur à quatre niveaux : jetable, partagé, durable, avis d’abord.
 - **L’entretien suit ce que coûte une panne.** Trois classes d’outils, un mode dégradé pour les outils essentiels, une journée d’entretien par an.

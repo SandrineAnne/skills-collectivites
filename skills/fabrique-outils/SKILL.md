@@ -2,7 +2,7 @@
 name: fabrique-outils
 description: "Méthode et socle qualité pour fabriquer dans une collectivité un outil durable avec Claude Cowork : HTML partagé, application web conteneurisée, MSI ou Grist. DÉCLENCHER quand l'outil servira à d'autres que son auteur ou dans la durée, traite des données de personnes, s'installe sur un serveur ou un poste, remplace un outil existant, ou est montré régulièrement aux élus ou à l'extérieur ; aussi pour faire évoluer ou reprendre un tel outil, ou sur transcription d'un besoin. NE PAS DÉCLENCHER pour un fichier HTML jetable, pour soi ou une réunion (calculette, graphique de diaporama, mini-tableau de bord ponctuel, sans donnée de personne). Dans le doute, déclencher et poser la question du curseur. Impose : questions en mots simples, SPEC validée avant de coder, jalons selon la grille de vigilance, sécurité, RGPD et accessibilité (RGAA) dès la conception, tutoriel, paquet contrôlé pour la DSI, partage et transmission. Ne couvre pas : assistants documentaires, macros, documents, scripts d'exploitation."
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 # Fabrique d'outils et d'applications
@@ -172,7 +172,7 @@ Deux habitudes : travailler sur une **copie** des fichiers fournis, jamais sur l
 
 Chaque application embarque une visite guidée qui éclaire les vrais éléments de l'écran et un guide imprimable. La fenêtre d'accueil ne s'ouvre seule **qu'à la toute première utilisation** ; ensuite l'aide reste toujours là, mais sur demande, par le bouton permanent « ? Prise en main ». Utiliser le module prêt à l'emploi `assets/prise-en-main/` et son test, selon `references/tutoriel-prise-en-main.md`.
 
-**Quand c'est adapté** (plusieurs utilisateurs, plusieurs gestes, questions qui reviennent, messages d'erreur à comprendre seul), Claude ajoute l'assistant « 💬 Une question ? » du même module : 100 % local, sans IA, il répond avec les mots de l'agent à partir du guide et de 20 à 40 questions écrites pour lui, et peut **montrer** l'élément sur l'écran. Critères, écriture et essais : `references/assistant-local.md` ; `creer_projet.py --assistant` pose les questions d'essai.
+**Quand c'est adapté** (plusieurs utilisateurs, plusieurs gestes, questions qui reviennent, messages d'erreur à comprendre seul), Claude ajoute l'assistant « Une question ? » du même module (avec sa mascotte, la même que dans l'assistant du support de la DSI) : 100 % local, sans IA, il répond avec les mots de l'agent à partir du guide et de 20 à 40 questions écrites pour lui, et peut **montrer** l'élément sur l'écran. Critères, écriture et essais : `references/assistant-local.md` ; `creer_projet.py --assistant` pose les questions d'essai.
 
 **Fiche du support** (outil durable) : `docs/support.md`, lue par le support de la DSI et jamais par les agents (symptôme → causes → vérifier → faire → réponse à donner → transmettre). Chaque message d'erreur codé (`E-ZONE-NN`) y a sa réponse ; le contrôle la rassemble dans `build/support.json`, dont la skill d'entretien fait l'assistant du support.
 
