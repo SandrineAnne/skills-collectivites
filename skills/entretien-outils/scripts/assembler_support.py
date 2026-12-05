@@ -180,7 +180,7 @@ def lire_dossier(dossier: pathlib.Path, fabriquer) -> dict:
     """Règles de la SPEC, versions du CHANGELOG et sections des documents utiles au support, s'ils existent."""
     spec = lire(dossier / 'SPEC.md')
     regles = [{'id': m.group(1), 'texte': m.group(2).strip()} for m in fabriquer.RE_RG_DEF.finditer(spec)
-              if m.group(2).strip() and 'supprimée' not in m.group(2).lower() and 'COMPLÉTER' not in m.group(2)]
+              if m.group(2).strip() and 'supprimée' not in m.group(2).lower() and not RE_A_REMPLIR.search(re.sub(r'`[^`]*`', '', m.group(2)))]
     versions, courante = [], None
     for ligne in lire(dossier / 'CHANGELOG.md').splitlines():
         m = RE_VERSION_JOURNAL.match(ligne)
@@ -198,7 +198,7 @@ def lire_dossier(dossier: pathlib.Path, fabriquer) -> dict:
                 continue                                   # les règles sont déjà une par une
             if re.search(r'(?i)vigilance|dérogation', titre):
                 continue                                   # réservées à l'équipe cybersécurité et à la cellule
-            if texte:
+            if texte and not texte.startswith('```'):           # un bloc de code seul s'adresse au développeur
                 passages.append({'doc': libelle, 'fichier': fichier, 'titre': titre, 'texte': texte})
     return {'regles': regles, 'versions': versions, 'passages': passages}
 

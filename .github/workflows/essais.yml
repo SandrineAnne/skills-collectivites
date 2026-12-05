@@ -28,7 +28,7 @@ jobs:
         run: python skills/entretien-outils/scripts/autotest_entretien.py
 
   navigateurs:
-    # Le tutoriel et l'assistant des outils sont essayés dans les trois moteurs des navigateurs du marché.
+    # Le tutoriel, l'assistant des outils et l'assistant du support sont essayés dans les trois moteurs des navigateurs du marché.
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -48,6 +48,11 @@ jobs:
         run: >
           python scripts/test_prise_en_main.py assets/prise-en-main/exemple.html
           --navigateurs ${{ matrix.navigateur }} --questions assets/prise-en-main/exemple-questions.md
+      - name: Assistant du support, sur un outil tout juste créé
+        run: |
+          python skills/fabrique-outils/scripts/creer_projet.py essai --format B --titre Essai --dest "$RUNNER_TEMP/parc" --image nginx:1.27.3
+          python skills/entretien-outils/scripts/assembler_support.py "$RUNNER_TEMP/parc" --sortie "$RUNNER_TEMP/support/assistant-support.html" --fabrique skills/fabrique-outils
+          python skills/entretien-outils/scripts/test_assistant_support.py "$RUNNER_TEMP/support/assistant-support.html" --navigateurs ${{ matrix.navigateur }}
 
   playbooks:
     # Déploiement, contrôle, sauvegarde avant mise à jour et retour arrière, joués à blanc (faux moteur de conteneurs).

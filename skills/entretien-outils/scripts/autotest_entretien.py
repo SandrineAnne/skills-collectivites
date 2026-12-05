@@ -321,7 +321,7 @@ def essais_support(banc: Banc, tmp: pathlib.Path) -> None:
     textes = [d['texte'] for d in outil.get('passages', [])]
     verifier(bool(outil.get('versions')) and any('redémarrer le conteneur' in t for t in textes)
              and not any('igilance' in d or 'érogation' in d for d in docs)
-             and not any('COMPLÉTER' in t or re.search(r'<[^<>`]*\s[^<>`]*>', t) for t in textes),
+             and not any('COMPLÉTER' in t or re.search(r'<[^<>`]*\s[^<>`]*>', t) for t in textes + [g['texte'] for g in outil.get('regles', [])]),
              f'le dossier de l\'outil est embarqué (journal des versions, {", ".join(sorted(docs))}), sans grille de vigilance ni dérogations ni modèle vide',
              json.dumps(outil.get('passages', [])[:3], ensure_ascii=False)[:800])
     articles = list((tmp / 'support').glob('articles-support_*.csv'))
