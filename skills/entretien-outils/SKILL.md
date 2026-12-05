@@ -2,7 +2,7 @@
 name: entretien-outils
 description: "Entretien des outils maison d'une collectivité, déjà en service, fabriqués avec Claude ou non : dépannage, évolution, reprise d'un outil sans documentation, veille sur les composants. DÉCLENCHER quand un outil existant ne marche plus ou mal (erreur, page blanche, chiffres faux, ne démarre plus, lenteur, après une mise à jour), quand on veut le faire évoluer, quand il faut reprendre un outil dont l'auteur est parti ou qui n'a pas de dossier, quand une faille ou une fin de support touche ses composants, ou pour une revue régulière des outils. NE PAS DÉCLENCHER pour créer un nouvel outil (skill fabrique-outils), pour un progiciel d'éditeur (progiciel de gestion du courrier, progiciel de gestion du patrimoine, outil de tickets… : support de l'éditeur) ni pour un fichier jetable. Impose : remettre en marche avant de comprendre, ne jamais travailler sur l'original, un défaut corrigé = un test ajouté, le dossier de l'outil fait foi, Claude prépare et un humain habilité exécute en production."
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 # Entretien des outils maison
@@ -82,7 +82,8 @@ Demande en mots simples → impact (règles, données, accès, composants, curse
 | `releve_outil.py` | Relevé d'un outil existant, sans le modifier |
 | `remettre_a_niveau.py` | Ajoute le dossier manquant à une copie d'outil, sans rien écraser (gabarits de la fabrique) |
 | `veille_outils.py` | Revue de tous les outils d'un dossier ; code de sortie 1 s'il y a quelque chose à traiter maintenant |
-| `assembler_support.py` | Assistant du support de la DSI : une page 100 % locale qui rassemble les fiches du support de tous les outils, à régénérer après chaque version ; liste ce qui a changé ; `--articles` exporte les réponses en CSV pour l'outil de tickets |
+| `assembler_support.py` | Assistant du support de la DSI : une page 100 % locale qui rassemble les fiches du support et le dossier de fabrication de tous les outils, à régénérer après chaque version ; liste ce qui a changé ; `--articles` exporte les réponses en CSV pour l'outil de tickets |
+| `test_assistant_support.py` | Essai de la page du support dans un vrai navigateur (Playwright) : réponses, règles, versions, aveu, petit écran, aucun réseau |
 | `fiche_essais_claude.py` | Fiche pour rejouer à la main les cas d'essai d'une skill, à chaque changement de la skill et à chaque nouveau modèle Claude |
 
 `remettre_a_niveau.py --module-prise-en-main` remplace le module de tutoriel d'un outil (accueil à la première utilisation seulement, assistant « Une question ? » disponible) ; `--assistant` pose les questions d'essai de l'assistant.
@@ -98,7 +99,7 @@ Les contrôles eux-mêmes restent ceux de la fabrique : `build/fabriquer.py`, pr
 
 ## L'assistant du support (DSI)
 
-Une fois les outils déployés, le support de la DSI répond aux agents avec `assistant-support.html` : une page 100 % locale, sans IA, qui cherche dans les fiches du support de tous les outils (symptôme, message d'erreur, version de l'agent) et donne quoi vérifier, quoi faire, la réponse à copier pour l'agent et à qui transmettre. Elle se met à jour au fil des versions : chaque version d'un outil met à jour sa fiche (le contrôle refuse un code d'erreur sans réponse et une réponse qui disparaît sans être annoncée), puis `assembler_support.py` régénère la page et dit ce qui a changé ; la revue signale une page en retard. Les questions sans réponse s'exportent à la main pour le référent, sans rien enregistrer. La page peut citer des serveurs et des commandes : elle reste réservée au support. Détail : `references/assistant-support.md`.
+Une fois les outils déployés, le support de la DSI répond aux agents avec `assistant-support.html` : une conversation 100 % locale, sans IA, de la même famille que l'assistant « Une question ? » des outils (même mascotte, même moteur). Elle cherche dans les fiches du support de tous les outils (symptôme, message d'erreur, version de l'agent) et donne quoi vérifier, quoi faire, la réponse à copier pour l'agent et à qui transmettre ; elle embarque aussi le dossier de fabrication de chaque outil quand il existe (règles de la SPEC, journal des versions, exploitation, installation, incidents), jamais la grille de vigilance ni les dérogations. Elle se met à jour au fil des versions : chaque version d'un outil met à jour sa fiche (le contrôle refuse un code d'erreur sans réponse et une réponse qui disparaît sans être annoncée), puis `assembler_support.py` régénère la page et dit ce qui a changé ; la revue signale une page en retard. Les questions sans réponse s'exportent à la main pour le référent, sans rien enregistrer. La page peut citer des serveurs et des commandes : elle reste réservée au support. Détail : `references/assistant-support.md`.
 
 ## Pour aller plus loin
 

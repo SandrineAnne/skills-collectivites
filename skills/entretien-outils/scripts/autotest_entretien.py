@@ -11,6 +11,7 @@ import argparse
 import contextlib
 import hashlib
 import importlib.util
+import json
 import os
 import pathlib
 import re
@@ -301,6 +302,10 @@ def essais_support(banc: Banc, tmp: pathlib.Path) -> None:
     parc = tmp / 'parc-support'
     budget = banc.projet('budget', 'B', parc)
     (budget / 'docs' / 'support.md').write_text(lire(budget / 'docs' / 'support.md') + REPONSE_IMPORT, encoding='utf-8')
+    exploitation = budget / 'docs' / 'exploitation.md'
+    exploitation.write_text(re.sub(r'## Arrêter ou relancer\n[^\n]*', '## Arrêter ou relancer\nRelancer le service depuis la supervision ; '
+                                   'si la page reste blanche, redémarrer le conteneur et prévenir le référent métier.', lire(exploitation)),
+                            encoding='utf-8')
     banc.fabriquer(budget, '--brouillon', '--sans-tests')
     renommage = banc.projet('renommage', 'A', parc)
     (renommage / 'docs' / 'support.md').unlink()
@@ -310,6 +315,15 @@ def essais_support(banc: Banc, tmp: pathlib.Path) -> None:
     verifier(r.returncode == 0 and 'E-IMPORT-01' in page and "connect-src 'none'" in page and 'const MODULE' in page,
              'page écrite : réponses des outils, moteur de recherche intégré, aucun appel réseau autorisé', r.stdout + r.stderr)
     verifier('renommage : pas de fiche du support' in r.stdout, 'un outil sans fiche du support est signalé', r.stdout)
+    base = json.loads(re.search(r'id="base-support">(.*?)</script>', page, re.S).group(1))
+    outil = next(o for o in base['outils'] if o['dossier'] == 'budget')
+    docs = {d['doc'] for d in outil.get('passages', [])}
+    textes = [d['texte'] for d in outil.get('passages', [])]
+    verifier(bool(outil.get('versions')) and any('redémarrer le conteneur' in t for t in textes)
+             and not any('igilance' in d or 'érogation' in d for d in docs)
+             and not any('COMPLÉTER' in t or re.search(r'<[^<>`]*\s[^<>`]*>', t) for t in textes + [g['texte'] for g in outil.get('regles', [])]),
+             f'le dossier de l\'outil est embarqué (journal des versions, {", ".join(sorted(docs))}), sans grille de vigilance ni dérogations ni modèle vide',
+             json.dumps(outil.get('passages', [])[:3], ensure_ascii=False)[:800])
     articles = list((tmp / 'support').glob('articles-support_*.csv'))
     verifier(bool(articles) and 'Le fichier déposé est refusé' in lire(articles[0]), 'les réponses sont aussi exportées en CSV pour l\'outil de tickets')
     nouvelle = lancer(ICI / 'nouvelle_version.py', str(budget), 'evolution', 'Export au modèle v4', '--date', DATE)
@@ -353,7 +367,8 @@ def essais_module_et_baremes(banc: Banc, tmp: pathlib.Path) -> None:
     verifier('module de tutoriel 1.' in r.stdout, 'la revue signale un module de tutoriel ancien', r.stdout)
     r = lancer(ICI / 'remettre_a_niveau.py', str(outil), '--copie', '--format', 'A', '--module-prise-en-main', '--date', DATE, '--fabrique', str(banc.fabrique))
     js, page = lire(outil / 'src' / 'prise-en-main.js'), lire(outil / 'src' / 'unique.html')
-    verifier(r.returncode == 0 and "const MODULE = '1.3.0'" in js and "const MODULE = '1.3.0'" in page
+    actuel = re.search(r"const MODULE = '[\d.]+'", lire(banc.fabrique / 'assets' / 'prise-en-main' / 'prise-en-main.js')).group(0)
+    verifier(r.returncode == 0 and actuel in js and actuel in page
              and (outil / 'src' / 'prise-en-main.js.ancien').exists() and (outil / 'src' / 'unique.html.ancien').exists(),
              'module remplacé, séparé ou intégré dans une page unique ; les anciens fichiers sont gardés', r.stdout + r.stderr)
 

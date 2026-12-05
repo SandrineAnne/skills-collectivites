@@ -1,6 +1,6 @@
 # Assistant « Une question ? » — 100 % local
 
-Un petit bouton « 💬 Une question ? » en bas à droite de l'outil. L'agent tape sa question avec ses mots ; l'assistant retrouve la bonne réponse et, si c'est utile, la **montre** sur l'écran. Il fait partie du module de prise en main (`assets/prise-en-main/`), rien à installer.
+Un petit bouton « Une question ? » en bas à droite de l'outil, avec sa mascotte (une bulle jaune souriante, dessinée pour ces skills). L'agent tape sa question avec ses mots ; l'assistant retrouve la bonne réponse et, si c'est utile, la **montre** sur l'écran. Il fait partie du module de prise en main (`assets/prise-en-main/`), rien à installer.
 
 Ce qu'il est : un moteur de recherche en français qui tolère accents, pluriels, fautes de frappe et synonymes, sur des réponses **écrites à l'avance**. Ce qu'il n'est pas : une IA. Il ne voit pas les données de l'outil, n'invente rien, et dit « je n'ai pas trouvé » plutôt que de répondre à côté. Aucun appel réseau ; la question tapée n'est ni enregistrée ni envoyée.
 
@@ -83,5 +83,7 @@ Le fichier `tests/assistant/questions.md` liste au moins 20 questions, écrites 
 - Le support de la DSI a son propre assistant, nourri par `docs/support.md` (voir la skill d'entretien) : les deux ne se mélangent pas.
 
 ## Garanties du module
+
+La mascotte est la même dans l'assistant du support de la DSI (skill d'entretien) : l'agent et le support reconnaissent la même famille d'assistants, chacun avec ses réponses. Elle est dessinée en SVG dans le module (`PriseEnMain.outils.mascotte()`), sans image externe ; elle ne reprend aucun personnage de marque.
 
 Panneau utilisable au clavier (Tab, Entrée, Échap qui rend le focus au bouton), annoncé aux lecteurs d'écran (zone de conversation en `role="log"`), lisible en thème sombre et sur un écran de 320 × 256, absent des impressions. La question de l'agent est affichée comme du texte, jamais interprétée comme du code. Flèche haut : reprendre la dernière question pour la corriger.

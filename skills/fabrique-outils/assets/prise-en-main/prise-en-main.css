@@ -1,4 +1,4 @@
-/* ================= Prise en main intégrée — module générique (v1.3.0) =================
+/* ================= Prise en main intégrée — module générique (v1.3.1) =================
    Couleurs par défaut ; une application peut les redéfinir sur :root.
    --pem-accent : turquoise (repères, contours) · --pem-fonce : bleu foncé (boutons, titres)
    --pem-focus : couleur du contour de focus clavier ; elle doit garder au moins 3 contre 1 avec le fond
@@ -125,18 +125,23 @@
 /* assistant « Une question ? » : bouton flottant en bas à droite, panneau au-dessus.
    Sur téléphone, le panneau occupe tout l'écran. Jamais imprimé. */
 .pem-vh{position:absolute!important;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;padding:0}
-.pem-as-btn{position:fixed;right:16px;bottom:16px;z-index:1700;display:inline-flex;align-items:center;gap:8px;
-  font:700 15px/1.2 Arial,Helvetica,sans-serif;padding:11px 20px;border-radius:999px;cursor:pointer;
+.pem-as-btn{position:fixed;right:16px;bottom:16px;z-index:1700;display:inline-flex;align-items:center;gap:9px;
+  font:700 15px/1.2 Arial,Helvetica,sans-serif;padding:8px 20px 8px 10px;border-radius:999px;cursor:pointer;
   border:2px solid var(--pem-as-bord);background:var(--pem-as-fonce);color:#fff;box-shadow:0 8px 22px rgba(15,19,40,.28);
   margin-bottom:env(safe-area-inset-bottom,0px)}
 .pem-as-btn:hover{filter:brightness(1.15)}
+.pem-as-icone{width:34px;height:33px;flex:none;transform:rotate(-6deg)}
+.pem-as-tete-mascotte{position:absolute;left:14px;top:14px;width:44px;height:43px;transform:rotate(-6deg)}
+.pem-as-ligne{display:flex;align-items:flex-start;gap:8px;max-width:100%}
+.pem-as-avatar{width:30px;height:29px;flex:none;margin-top:2px}
+.pem-as-ligne .pem-as-lui{max-width:calc(100% - 38px)}
 .pem-avec-assistant .pem-btn-flottant{bottom:76px}
 .pem-as{position:fixed;right:16px;bottom:80px;z-index:1800;box-sizing:border-box;width:min(400px,calc(100vw - 24px));
   height:min(620px,calc(100vh - 104px));height:min(620px,calc(100dvh - 104px));display:flex;flex-direction:column;overflow:hidden;
   background:var(--pem-surface);color:var(--pem-texte);border:1px solid var(--pem-ligne);border-radius:14px;
   box-shadow:0 24px 60px rgba(10,14,30,.35);font:14px/1.5 Arial,Helvetica,sans-serif}
 .pem-as[hidden]{display:none!important}
-.pem-as-tete{position:relative;flex:none;background:var(--pem-as-fonce);color:#fff;padding:16px 50px 14px 18px}
+.pem-as-tete{position:relative;flex:none;background:var(--pem-as-fonce);color:#fff;padding:16px 50px 14px 70px}
 .pem-as-tete h2{margin:0 0 6px;font-size:18px;line-height:1.3;color:#fff}
 .pem-as-tete p{margin:0;font-size:13px;line-height:1.45;color:#e4e7f3}
 .pem-as-x{position:absolute;top:10px;right:10px;width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:#fff;

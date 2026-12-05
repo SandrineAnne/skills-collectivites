@@ -1,4 +1,4 @@
-"""Rassemble les fiches du support de tous les outils dans une seule page : l'assistant du support, 100 % local.
+"""Rassemble les fiches du support et le dossier de tous les outils dans une seule page : l'assistant du support, 100 % local.
 
 Usage : python3 assembler_support.py <outil-ou-dossier>... --sortie assistant-support.html
              [--fabrique CHEMIN] [--articles DOSSIER] [--synonymes FICHIER] [--titre "…"] [--date AAAA-MM-JJ]
@@ -6,6 +6,10 @@ Usage : python3 assembler_support.py <outil-ou-dossier>... --sortie assistant-su
 Chaque argument est le dossier d'un outil (projet ou paquet décompressé), ou un dossier qui en contient plusieurs.
 Pour chaque outil : build/support.json, écrit par fabriquer.py (contrôle 1.4 ou plus) à chaque contrôle ; à défaut,
 docs/support.md, lu avec le fabriquer.py de la skill de fabrication. Les outils sans fiche sont listés.
+S'y ajoute, quand ils existent, le dossier de fabrication de l'outil : les règles de la SPEC (RG-xx), chaque version du
+CHANGELOG, et les sections des documents utiles au support (exploitation, fiche DSI, procédure d'installation, incidents,
+décisions, composants, fichiers acceptés, périmètre, accessibilité). Jamais la grille de vigilance ni les dérogations
+(sécurité), ni les modèles encore « À COMPLÉTER ».
 
 Mise à jour au fil des versions : relancer ce script après chaque nouvelle version d'un outil (la revue des outils
 le rappelle). Si la page de sortie existe déjà, ce qui a changé depuis (outils, versions, réponses ajoutées, modifiées
@@ -42,6 +46,13 @@ MODELE = ICI.parent / 'assets' / 'assistant-support' / 'modele.html'
 RE_BASE = re.compile(r'(?s)<script type="application/json" id="base-support">(.*?)</script>')
 CHAMPS = ('titre', 'depuis', 'jusqua', 'versions', 'motsCles', 'messages', 'symptome', 'causes', 'verifier', 'faire', 'reponse', 'transmettre', 'playbook')
 PROFONDEUR = 3
+DOCUMENTS = [('SPEC.md', 'SPEC'), ('docs/exploitation.md', 'Exploitation'), ('docs/fiche-dsi.md', 'Fiche DSI'),
+             ('deploy/procedure-installation.md', 'Procédure d’installation'), ('docs/incidents.md', 'Incidents'),
+             ('docs/decisions.md', 'Décisions'), ('docs/composants.md', 'Composants'), ('docs/entrees.md', 'Fichiers acceptés'),
+             ('docs/perimetre.md', 'Périmètre'), ('docs/accessibilite.md', 'Accessibilité')]
+RE_TITRE_MD = re.compile(r'^(#{2,4})\s+(.+?)\s*#*\s*$')
+RE_VERSION_JOURNAL = re.compile(r'^##\s*\[?(\d+\.\d+\.\d+)\]?\s*(?:[—–-]\s*)?(.*)$')
+TAILLE_PASSAGE = 2500
 
 
 def lire(chemin: pathlib.Path) -> str:
@@ -134,6 +145,64 @@ def lire_outil(dossier: pathlib.Path, fabriquer, aujourdhui: datetime.date, rema
             'codes': donnees.get('codes') or [], 'nouveautes': donnees.get('nouveautes') or ''}
 
 
+RE_A_REMPLIR = re.compile(
+    r'COMPLÉTER'                                   # mention du modèle
+    r'|^\s*Version documentée\s*:'
+    r'|<[^<>]*\s[^<>]*>'                            # texte à remplacer : <une ligne>, <hôte et raison>
+    r'|^\s*[-*]\s[^|]*:\s*$'                        # champ resté vide : « - Profils et nombre : »
+    r'|^\s*[-*]\s[^|:]*:[^|]*(\s\|\s[^|]*)+$'        # choix non fait : « - Rustine : non | oui »
+    r'|^\s*([-*]|\d+\.)?\s*…'                        # exemple à remplacer : « 1. … (3 à 7 étapes) »
+    r'|:\s*…\s*$')
+
+
+def utile(texte: str, minimum: int = 25) -> str:
+    """Le texte d'une section sans les lignes de modèle, ou '' s'il n'apporte rien au support."""
+    texte = re.sub(r'(?s)<!--.*?-->', '', texte)
+    lignes = [ligne for ligne in texte.splitlines() if not RE_A_REMPLIR.search(re.sub(r'`[^`]*`', '', ligne))]
+    texte = re.sub(r'\n{3,}', '\n\n', '\n'.join(lignes)).strip()
+    if len(re.sub(r'[\s*#|:.-]', '', re.sub(r'(?m)^#+.*$', '', texte))) < minimum:
+        return ''
+    return texte[:TAILLE_PASSAGE] + (' …' if len(texte) > TAILLE_PASSAGE else '')
+
+
+def sections(texte: str) -> list[tuple[str, str]]:
+    trouvees: list[tuple[str, list[str]]] = []
+    for ligne in texte.splitlines():
+        m = RE_TITRE_MD.match(ligne)
+        if m:
+            trouvees.append((re.sub(r'[*_`]', '', m.group(2)).strip(), []))
+        elif trouvees:
+            trouvees[-1][1].append(ligne)
+    return [(titre, '\n'.join(corps)) for titre, corps in trouvees]
+
+
+def lire_dossier(dossier: pathlib.Path, fabriquer) -> dict:
+    """Règles de la SPEC, versions du CHANGELOG et sections des documents utiles au support, s'ils existent."""
+    spec = lire(dossier / 'SPEC.md')
+    regles = [{'id': m.group(1), 'texte': m.group(2).strip()} for m in fabriquer.RE_RG_DEF.finditer(spec)
+              if m.group(2).strip() and 'supprimée' not in m.group(2).lower() and not RE_A_REMPLIR.search(re.sub(r'`[^`]*`', '', m.group(2)))]
+    versions, courante = [], None
+    for ligne in lire(dossier / 'CHANGELOG.md').splitlines():
+        m = RE_VERSION_JOURNAL.match(ligne)
+        if m:
+            courante = {'version': m.group(1), 'date': m.group(2).strip(' []'), 'lignes': []}
+            versions.append(courante)
+        elif courante is not None and not ligne.startswith('# '):
+            courante['lignes'].append(ligne)
+    versions = [{'version': v['version'], 'date': v['date'], 'texte': t} for v in versions if (t := utile('\n'.join(v['lignes']), minimum=8))]
+    passages = []
+    for fichier, libelle in DOCUMENTS:
+        for titre, corps in sections(lire(dossier / fichier)):
+            texte = utile(corps)
+            if fichier == 'SPEC.md' and fabriquer.RE_RG_DEF.search(corps):
+                continue                                   # les règles sont déjà une par une
+            if re.search(r'(?i)vigilance|dérogation', titre):
+                continue                                   # réservées à l'équipe cybersécurité et à la cellule
+            if texte and not texte.startswith('```'):           # un bloc de code seul s'adresse au développeur
+                passages.append({'doc': libelle, 'fichier': fichier, 'titre': titre, 'texte': texte})
+    return {'regles': regles, 'versions': versions, 'passages': passages}
+
+
 def lire_base(sortie: pathlib.Path) -> dict | None:
     m = RE_BASE.search(lire(sortie))
     if not m:
@@ -147,6 +216,12 @@ def changements_outil(avant: dict, apres: dict) -> list[str]:
     lignes = []
     if avant.get('version') != apres['version']:
         lignes.append(f'{apres["nom"]} : version {avant.get("version")} → {apres["version"]}')
+    docs = sorted({d['doc'] for d in apres.get('passages', []) if d not in avant.get('passages', [])}
+                  | {d['doc'] for d in avant.get('passages', []) if d not in apres.get('passages', [])})
+    if apres.get('regles', []) != avant.get('regles', []):
+        docs = ['SPEC (règles)'] + [d for d in docs if d != 'SPEC']
+    if docs:
+        lignes.append(f'{apres["nom"]} : dossier mis à jour ({", ".join(docs)})')
     anciennes = {e['titre']: e for e in avant.get('entrees', [])}
     nouvelles = {e['titre']: e for e in apres['entrees']}
     lignes += [f'{apres["nom"]} : nouvelle réponse « {t} »' for t in sorted(nouvelles.keys() - anciennes.keys())]
@@ -219,7 +294,8 @@ def lire_options(argv: list[str]) -> argparse.Namespace:
 
 def afficher(base: dict, remarques: list[str], lignes: list[str], sortie: pathlib.Path, articles: pathlib.Path | None) -> None:
     total = sum(len(o['entrees']) for o in base['outils'])
-    print(f'Assistant du support : {len(base["outils"])} outil(s), {total} réponse(s) → {sortie}')
+    passages = sum(len(o.get('regles', [])) + len(o.get('versions', [])) + len(o.get('passages', [])) for o in base['outils'])
+    print(f'Assistant du support : {len(base["outils"])} outil(s), {total} réponse(s) du support, {passages} passage(s) des dossiers → {sortie}')
     if articles:
         print(f'Articles pour l\'outil de tickets : {articles}')
     print(f'\nCe qui a changé depuis la base précédente ({len(lignes)}) :' if lignes else '\nAucun changement depuis la base précédente.')
@@ -240,8 +316,8 @@ def main(argv: list[str]) -> int:
         print('Aucun outil trouvé (un outil = un dossier avec VERSION et README.md).')
         return 1
     remarques: list[str] = []
-    base = {'format': 1, 'genere': aujourdhui.isoformat(), 'synonymes': lire_synonymes(options.synonymes),
-            'outils': [lire_outil(d, fabriquer, aujourdhui, remarques) for d in outils]}
+    base = {'format': 2, 'genere': aujourdhui.isoformat(), 'synonymes': lire_synonymes(options.synonymes),
+            'outils': [lire_outil(d, fabriquer, aujourdhui, remarques) | lire_dossier(d, fabriquer) for d in outils]}
     precedente = lire_base(options.sortie)
     lignes = changements(precedente, base) if precedente else []
     if lignes:

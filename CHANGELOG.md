@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 0.4.0 — deux assistants, une même famille
+
+**L’agent et le support reconnaissent les mêmes assistants**, chacun avec ses réponses.
+- Une **mascotte** commune (bulle jaune souriante, dessinée pour ces skills, en SVG intégré, sans image externe) sur le bouton « Une question ? » des outils, dans son panneau et dans l’assistant du support.
+- **Assistant du support de la DSI en conversation** : le support tape le symptôme ou le code d’erreur, l’assistant répond ; mêmes filtres par outil et par version ; réponse à copier pour l’agent ; questions sans réponse à exporter. Adapté au téléphone (écran de 320 px).
+- **Le dossier de fabrication embarqué** quand il existe : règles de la SPEC une par une, journal des versions, exploitation, installation, fiche DSI, incidents, décisions, composants, accessibilité. Les mentions de modèle non remplies sont écartées ; la grille de vigilance et les dérogations ne sont jamais embarquées.
+- `test_assistant_support.py` essaie la page dans un vrai navigateur (réponses, règles, versions, aveu, injection, petit écran, aucun réseau) ; l’intégration continue la passe dans Chromium, Firefox et WebKit.
+- Module de prise en main 1.3.1 ; les outils déjà fabriqués le reçoivent avec `remettre_a_niveau.py --module-prise-en-main`.
+
 ## 0.3.0 — aide intégrée, assistant du support, zéro régression
 
 Comprend la 0.2.0 (accessibilité pour tout outil), qui n’avait pas encore été publiée ici. **Les outils déjà fabriqués recevront de nouvelles demandes au prochain contrôle** : fiche du support, tests aux dates limites, questions d’essai si l’assistant est activé.
