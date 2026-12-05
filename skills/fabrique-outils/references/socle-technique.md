@@ -37,7 +37,7 @@ Dans Cowork, un sous-dossier par application dans le dossier de travail :
 - **Rôle d'éditeur** (`role-editeur.md`) : chaque fichier reçu décrit dans `docs/entrees.md` avec un exemple inventé ; mention « Produit avec … » sur tout document produit ; questions-tests et mode de secours pour toute fonction d'IA ; lien « Signaler un problème » ; briques communes plutôt que du code recopié.
 - **Travail sur copie :** ne jamais écraser un fichier fourni par l'agent ou un collègue ; le copier dans le dossier du projet et travailler sur la copie.
 - Format de code : linter et formateur de la langue quand ils existent (`ruff` pour Python, `eslint` pour JavaScript) ; types ou JSDoc sur les fonctions du cœur métier.
-- Accessibilité de base : contrastes de la charte, navigation au clavier, interface utilisable sur petit écran si un usage mobile est prévu.
+- **Accessibilité, pour tout outil dès le niveau partagé** (`accessibilite.md`) : structure, étiquettes, clavier, contrastes, zoom ; mention « Accessibilité : non conforme » en bas de chaque page tant qu'aucun audit RGAA ne dit mieux ; test de cinq minutes avant chaque livraison.
 - Impression : feuille `@media print` dédiée, sans boutons ni éléments d'interface.
 
 ## 3. Sécurité et RGPD

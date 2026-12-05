@@ -46,10 +46,10 @@
   </div>
   <section id="v-lot" class="tableau">
     <table data-tuto="tableau">
-      <thead><tr><th>Pièce</th><th>Type</th><th>Nom proposé</th><th></th></tr></thead>
+      <thead><tr><th>Pièce</th><th>Type</th><th>Nom proposé</th><th>Action</th></tr></thead>
       <tbody>
-        <tr><td>lot-0412-01.pdf</td><td>Relevé CPAM</td><td><input data-tuto="nom" value="MARTIN-DURAND Léa"></td><td><button class="ok" data-tuto="valider" type="button">Valider</button></td></tr>
-        <tr><td>lot-0412-02.pdf</td><td>Relevé bancaire</td><td><input value="LEFÈVRE Hugo"></td><td><button class="ok" type="button">Valider</button></td></tr>
+        <tr><td>lot-0412-01.pdf</td><td>Relevé CPAM</td><td><input data-tuto="nom" value="MARTIN-DURAND Léa" aria-label="Nom proposé pour lot-0412-01.pdf"></td><td><button class="ok" data-tuto="valider" type="button">Valider</button></td></tr>
+        <tr><td>lot-0412-02.pdf</td><td>Relevé bancaire</td><td><input value="LEFÈVRE Hugo" aria-label="Nom proposé pour lot-0412-02.pdf"></td><td><button class="ok" type="button">Valider</button></td></tr>
         <tr><td>lot-0412-03.pdf</td><td>Inconnu</td><td><em>À traiter à la main</em></td><td></td></tr>
       </tbody>
     </table>
@@ -100,5 +100,11 @@
     nouveautes: { '1.1': '<ul><li>Nouvel onglet <b>Journal</b>.</li><li>Les pièces mal lues sont signalées.</li></ul>' }
   });
 </script>
+<footer>
+  <details>
+    <summary>Accessibilité : non conforme</summary>
+    <p>Cet exemple n'a pas fait l'objet d'un audit d'accessibilité : il est donc déclaré non conforme. Il a été conçu pour être utilisable au clavier et avec un lecteur d'écran.</p>
+  </details>
+</footer>
 </body>
 </html>

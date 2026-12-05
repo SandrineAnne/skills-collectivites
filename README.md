@@ -1,6 +1,6 @@
 # Fabriquer et entretenir des outils avec l’IA — deux skills Claude
 
-**Version 0.1.2 · première ébauche publique · à tester, critiquer, améliorer.**
+**Version 0.2.0 · première ébauche publique · à tester, critiquer, améliorer.**
 
 Avec Claude, un agent peut fabriquer lui-même, en quelques heures, l’outil dont son service a besoin. Entretenir cet outil dure des années. Ces deux skills génériques encadrent les deux temps, pour toute collectivité ou administration qui veut laisser ses agents créer sans renoncer à la sûreté. Elles sont nées d’un premier usage au Département du Loiret ; nous les partageons pour que d’autres les essaient et nous aident à les améliorer.
 
@@ -19,6 +19,7 @@ Un même dossier suit chaque outil de la fabrication à l’entretien.
 ## Les principes
 
 - **Libérer la création, cadrer sans freiner.** Le socle de sûreté s’applique toujours, même à un brouillon : aucun secret dans le code, aucune donnée réelle de personne, aucun appel vers Internet non déclaré, aucun code dangereux. Le reste (documentation, tests, composants à jour) n’est exigé que lorsque l’outil est installé pour d’autres.
+- **Accessible, même petit.** Tout outil partagé est construit pour être utilisable par une personne handicapée (clavier, lecteur d’écran, contrastes, zoom), et affiche « Accessibilité : non conforme » tant qu’aucun audit RGAA ne dit mieux : c’est ce que demande la loi, y compris pour les outils internes.
 - **La méthode suit le risque, pas la durée.** Un curseur à quatre niveaux : jetable, partagé, durable, avis d’abord.
 - **L’entretien suit ce que coûte une panne.** Trois classes d’outils, un mode dégradé pour les outils essentiels, une journée d’entretien par an.
 - **Claude prépare, une personne habilitée exécute** en production.
@@ -39,7 +40,7 @@ python3 skills/entretien-outils/scripts/autotest_entretien.py
 
 ## Ce que le contrôle automatique garantit, et ce qu’il ne garantit pas
 
-Le contrôle lit tout ce qui part dans le paquet et refuse les défauts qu’il connaît : secret, donnée réelle de personne, adresse non déclarée, code dangereux. Il ne prouve pas leur absence : un code qui cache ce qu’il fait peut lui échapper. Pour un fichier HTML, une balise de sécurité fait bloquer par le navigateur tout appel hors de la liste déclarée ; pour une application sur serveur, c’est à la DSI de limiter les sorties. Le contrôle ne remplace ni la relecture, ni l’avis de la cybersécurité.
+Le contrôle lit tout ce qui part dans le paquet et refuse les défauts qu’il connaît : secret, donnée réelle de personne, adresse non déclarée, code dangereux, et les défauts d’accessibilité qui se lisent dans le code (image sans texte de remplacement, champ sans étiquette, bouton sans nom, mention absente). Il ne vérifie ni les contrastes, ni l’usage au clavier, ni le lecteur d’écran : un test de cinq minutes est demandé avant chaque livraison, et seul un audit établit la conformité au RGAA. Il ne prouve pas leur absence : un code qui cache ce qu’il fait peut lui échapper. Pour un fichier HTML, une balise de sécurité fait bloquer par le navigateur tout appel hors de la liste déclarée ; pour une application sur serveur, c’est à la DSI de limiter les sorties. Le contrôle ne remplace ni la relecture, ni l’avis de la cybersécurité.
 
 Les contournements connus sont rejoués par `autotest_surete.py`. Vous en trouvez un autre ? Écrivez-nous selon [`SECURITY.md`](SECURITY.md) : il deviendra un essai.
 

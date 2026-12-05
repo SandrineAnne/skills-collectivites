@@ -1,8 +1,8 @@
 ---
 name: fabrique-outils
-description: "Méthode et socle qualité pour fabriquer dans une collectivité un outil durable avec Claude Cowork : HTML partagé, application web conteneurisée, MSI ou Grist. DÉCLENCHER quand l'outil servira à d'autres que son auteur ou dans la durée, traite des données de personnes, s'installe sur un serveur ou un poste, remplace un outil existant, ou est montré régulièrement aux élus ou à l'extérieur ; aussi pour faire évoluer ou reprendre un tel outil, ou sur transcription d'un besoin. NE PAS DÉCLENCHER pour un fichier HTML jetable, pour soi ou une réunion (calculette, graphique de diaporama, mini-tableau de bord ponctuel, sans donnée de personne). Dans le doute, déclencher et poser la question du curseur. Impose : questions en mots simples, SPEC validée avant de coder, jalons selon la grille de vigilance IA, sécurité et RGPD dès la conception, tutoriel, paquet contrôlé pour la DSI, partage et transmission. Ne couvre pas : assistants documentaires, macros, documents, scripts d'exploitation (fiche dédiée)."
+description: "Méthode et socle qualité pour fabriquer dans une collectivité un outil durable avec Claude Cowork : HTML partagé, application web conteneurisée, MSI ou Grist. DÉCLENCHER quand l'outil servira à d'autres que son auteur ou dans la durée, traite des données de personnes, s'installe sur un serveur ou un poste, remplace un outil existant, ou est montré régulièrement aux élus ou à l'extérieur ; aussi pour faire évoluer ou reprendre un tel outil, ou sur transcription d'un besoin. NE PAS DÉCLENCHER pour un fichier HTML jetable, pour soi ou une réunion (calculette, graphique de diaporama, mini-tableau de bord ponctuel, sans donnée de personne). Dans le doute, déclencher et poser la question du curseur. Impose : questions en mots simples, SPEC validée avant de coder, jalons selon la grille de vigilance, sécurité, RGPD et accessibilité (RGAA) dès la conception, tutoriel, paquet contrôlé pour la DSI, partage et transmission. Ne couvre pas : assistants documentaires, macros, documents, scripts d'exploitation."
 metadata:
-  version: "0.1.2"
+  version: "0.2.0"
 ---
 
 # Fabrique d'outils et d'applications
@@ -18,7 +18,7 @@ Si `references/environnement-collectivite.md` contient encore des « [À ADAPTER
 - Le dire une fois, au début, en une phrase simple : « Cette skill n'a pas encore été adaptée à votre collectivité : je continue avec des valeurs d'exemple, pour un essai. » Ne pas le répéter ensuite.
 - Pour l'environnement, prendre les exemples entre parenthèses comme hypothèses et les noter dans la SPEC (« À faire préciser »).
 - **N'annoncer aucun niveau vert, orange ou rouge, n'écrire aucun score.** À la place, dans la SPEC et dans `docs/grille-vigilance.md`, lister les sujets de la grille que l'outil touche (liste indicative du modèle), avec la mention « à soumettre à la cybersécurité ».
-- La méthode, le socle de sûreté et les douze règles s'appliquent sans changement. La mise en service pour d'autres attend que la grille soit remplie : sans niveau, personne ne peut la valider.
+- La méthode, le socle de sûreté et les treize règles s'appliquent sans changement. La mise en service pour d'autres attend que la grille soit remplie : sans niveau, personne ne peut la valider.
 
 Pour sortir du mode essai : le guide `docs/adapter-a-votre-collectivite.md` du dépôt, une demi-journée avec la DSI.
 
@@ -42,7 +42,7 @@ Le critère n'est pas le format, mais **qui utilise l'outil, combien de temps, a
 | Niveau | Quand | Méthode |
 |---|---|---|
 | **0. Jetable** | Fichier pour soi ou une réunion, sans donnée de personne | La skill ne se déclenche pas (règles minimales des instructions générales) |
-| **1. Partagé** | HTML utilisé par quelques collègues ou montré régulièrement, sans donnée de personne | Voie courte (`creer_projet.py --niveau partage`) : cinq lignes de SPEC, en-tête de version, chiffres rapprochés, tutoriel court, fiche de partage. Seul le socle de sûreté est exigé ; le reste est recommandé |
+| **1. Partagé** | HTML utilisé par quelques collègues ou montré régulièrement, sans donnée de personne | Voie courte (`creer_projet.py --niveau partage`) : cinq lignes de SPEC, en-tête de version, chiffres rapprochés, tutoriel court, fiche de partage. Le socle de sûreté et l'accessibilité sont exigés ; le reste est recommandé |
 | **2. Durable** | Serveur, poste ou Grist partagé ; données de personnes ; connexion à un logiciel ; remplace un outil ; outil essentiel (classe 1) ; installation demandée pour d'autres | Méthode complète ci-dessous |
 | **3. Avis d'abord** | Public, externes, grille rouge | Arrêt dès la SPEC : DSI, cybersécurité, DPO |
 
@@ -146,7 +146,7 @@ Partir du plus simple ; ne monter d'un cran que si un critère l'impose ; justif
 
 Le format A échappe à plusieurs points de la grille (pas de stockage serveur, pas d'exposition réseau, pas de comptes). Le format C coûte le plus en maintenance (installation poste par poste, antivirus, signature) : le justifier. Si deux formats coexistent, écrire un seul cœur métier, sans interface, appelé par les deux.
 
-## Douze règles non négociables
+## Treize règles non négociables
 
 Détail dans `references/socle-technique.md` ; entre parenthèses, les sujets de la grille évités.
 
@@ -162,6 +162,7 @@ Détail dans `references/socle-technique.md` ; entre parenthèses, les sujets de
 10. **Tout fichier reçu est suspect :** taille et type contrôlés, XML sans entités externes, exports tableur neutralisés contre les formules, rien d'importé inséré tel quel dans une page.
 11. **Appels réseau déclarés :** toute adresse écrite dans le code figure dans `reseau-autorise.txt` avec sa raison, aucune n'est construite à l'exécution ; en format A, chaque page porte la balise de sécurité (CSP) que `fabriquer.py` indique : c'est le navigateur qui bloque le reste (IA externe).
 12. **Une exception se note :** `docs/derogations.md` (règle, raison, décideur par fonction, date de revue, avis demandé). Un ajout hors SPEC se note dans `docs/perimetre.md`.
+13. **Accessible, même petit :** dès le niveau partagé, l'outil est construit pour être utilisable par une personne handicapée (clavier, lecteur d'écran, contrastes, zoom) et affiche « Accessibilité : non conforme » tant qu'aucun audit RGAA ne dit mieux ; Claude s'en charge, l'agent fait le test de cinq minutes (`references/accessibilite.md`).
 
 Deux habitudes : travailler sur une **copie** des fichiers fournis, jamais sur l'original ; chaque bouton qui copie ou télécharge **confirme visiblement** ce qui s'est passé.
 

@@ -2,7 +2,7 @@
 name: entretien-outils
 description: "Entretien des outils maison d'une collectivité, déjà en service, fabriqués avec Claude ou non : dépannage, évolution, reprise d'un outil sans documentation, veille sur les composants. DÉCLENCHER quand un outil existant ne marche plus ou mal (erreur, page blanche, chiffres faux, ne démarre plus, lenteur, après une mise à jour), quand on veut le faire évoluer, quand il faut reprendre un outil dont l'auteur est parti ou qui n'a pas de dossier, quand une faille ou une fin de support touche ses composants, ou pour une revue régulière des outils. NE PAS DÉCLENCHER pour créer un nouvel outil (skill fabrique-outils), pour un progiciel d'éditeur (progiciel de gestion du courrier, progiciel de gestion du patrimoine, outil de tickets… : support de l'éditeur) ni pour un fichier jetable. Impose : remettre en marche avant de comprendre, ne jamais travailler sur l'original, un défaut corrigé = un test ajouté, le dossier de l'outil fait foi, Claude prépare et un humain habilité exécute en production."
 metadata:
-  version: "0.1.2"
+  version: "0.2.0"
 ---
 
 # Entretien des outils maison
@@ -18,13 +18,14 @@ La personne en face est souvent inquiète (« ça ne marche plus ») et n'est pa
 - Dire ce que l'on fait, au fur et à mesure ; jamais de jargon sans explication ; jamais de reproche (on cherche ce qui a permis le problème, pas un coupable).
 - Détails techniques à la demande pour la DSI ou la cellule.
 
-## Cinq règles
+## Six règles
 
 1. **Remettre en marche avant de comprendre.** Quand quelqu'un est bloqué, on revient d'abord à la dernière version qui marchait (retour arrière, restauration), puis on cherche la cause.
 2. **Ne jamais travailler sur l'original, ne jamais corriger la production sans trace.** Copie de travail, sauvegarde avant toute action, chaque geste noté. Aucune donnée réelle dans la conversation (règle 2 de la fabrique) : on reproduit avec des exemples inventés ou anonymisés.
 3. **Un défaut corrigé = un test ajouté.** Le test qui reproduit le défaut s'écrit avant la correction ; il reste dans `tests/` pour que le défaut ne revienne jamais.
 4. **Le dossier fait foi, et il s'améliore à chaque passage.** Version, CHANGELOG, journal des incidents, composants : on laisse le dossier plus juste qu'on ne l'a trouvé.
 5. **Claude prépare, un humain habilité exécute en production.** Claude écrit les commandes, les correctifs, les playbooks et les messages ; le geste sur un serveur ou une diffusion aux utilisateurs est fait par la personne qui en a le droit (`references/roles-et-decisions.md`).
+6. **Chaque passage laisse l'outil plus accessible.** Un dépannage, une évolution ou une reprise remet l'outil au niveau demandé par la skill de fabrication : mention « Accessibilité : non conforme » sur chaque page, `docs/accessibilite.md`, défauts relevés par le contrôle corrigés, test de cinq minutes refait (`references/accessibilite.md` de la skill de fabrication). Un outil ancien n'en est pas dispensé.
 
 ## Avant tout : la classe de l'outil
 

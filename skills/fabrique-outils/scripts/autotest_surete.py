@@ -26,7 +26,8 @@ ICI = pathlib.Path(__file__).resolve().parent
 CSP = ("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self' 'unsafe-inline' data: blob:; "
        "connect-src 'none'; form-action 'self'; base-uri 'self'\">")
 PAGE = ('<!doctype html><html lang="fr"><head><meta charset="utf-8">' + CSP
-        + '<title>Essai</title></head><body><p>ok</p></body></html>\n')
+        + '<title>Essai</title></head><body><main><h1>Essai</h1><p>ok</p></main>'
+        + '<footer><p>Accessibilité : non conforme</p></footer></body></html>\n')
 HOTE = 'api.exterieur.org'
 MAUVAIS = ("const motDePasse = 'Azerty-2026-Prod!';\nfunction calcul(x) { return eval(x); }\n"
            f"fetch('https://{HOTE}/v1/donnees');\n")

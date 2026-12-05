@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 0.2.0 — accessibilité pour tout outil
+
+**Les outils déjà fabriqués seront refusés au prochain contrôle tant qu’ils n’ont pas été mis à niveau** (mention, fiche, défauts relevés).
+
+- **Treizième règle : accessible, même petit.** Dès le niveau partagé, Claude construit l’outil pour qu’il soit utilisable par une personne handicapée : structure, étiquettes, clavier, contrastes, zoom. L’agent n’a rien de plus à faire, sauf un test de cinq minutes avant de partager.
+- **Mention obligatoire.** Chaque page affiche « Accessibilité : non conforme » tant qu’aucun audit RGAA ne dit mieux, avec le moyen de signaler une difficulté. Une autre mention n’est acceptée qu’avec un audit daté.
+- **`docs/accessibilite.md`**, créée à tous les niveaux : c’est la déclaration d’accessibilité de l’outil.
+- **Contrôle `fabriquer.py` 1.3** : refuse la mention absente, l’image sans texte de remplacement, le champ sans étiquette, le bouton ou le lien sans nom, l’élément cliquable inutilisable au clavier, le zoom bloqué, le `tabindex` positif, la page sans langue ou sans titre. Simple alerte en brouillon.
+- **Skill d’entretien :** chaque dépannage, évolution ou reprise remet l’outil au niveau.
+- Vingt essais ajoutés à l’autotest ; page d’exemple du module de prise en main corrigée (deux champs sans étiquette).
+
+Le contrôle ne remplace pas un audit : il lit le code, il ne voit ni les contrastes, ni l’usage au clavier, ni le lecteur d’écran.
+
 ## 0.1.2 — revue des outils et contributions
 
 - **Revue des outils (`entretien-outils`).** Avec `--controler`, la revue contrôlait chaque outil avec le contrôle qu’il embarque, c’est-à-dire l’ancien : repasser le parc au contrôle après le correctif de la 0.1.1 ne changeait rien. Elle utilise désormais le contrôle de la skill, et place en « à traiter maintenant » tout outil dont le contrôle est antérieur au correctif.

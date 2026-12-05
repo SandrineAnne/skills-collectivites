@@ -35,7 +35,7 @@ OPTIONS = RACINE_SKILL / 'assets' / 'gabarits-options'
 BRIQUES = RACINE_SKILL / 'assets' / 'briques'
 VERSION_DEPART = '0.1.0'
 NOMS_SPECIAUX = {'gitignore': '.gitignore', 'env.exemple': 'deploy/.env.exemple'}
-FICHIERS_PARTAGE = {'README.md', 'CHANGELOG.md', 'gitignore', 'reseau-autorise.txt', 'docs/partage.md'}
+FICHIERS_PARTAGE = {'README.md', 'CHANGELOG.md', 'gitignore', 'reseau-autorise.txt', 'docs/partage.md', 'docs/accessibilite.md'}
 CIBLES_OPTIONS = {'rustine': ('rustine.md', 'docs/rustine.md'), 'ia': ('questions-ia.md', 'tests/ia/questions.md'),
                   'degrade': ('mode-degrade.md', 'docs/mode-degrade.md')}
 LIGNE_CLASSE = 'Classe : À COMPLÉTER (1 essentiel, 2 important, 3 confort ; fixée par la cellule opérationnelle)'

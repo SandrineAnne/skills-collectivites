@@ -80,7 +80,7 @@ OBLIGATOIRES_B = ['deploy/.env.exemple', 'deploy/procedure-installation.md']
 # Niveau « partagé » : un HTML utilisé par quelques collègues. Socle minimal pour tous, le reste vient avec le niveau durable.
 OBLIGATOIRES_PARTAGE = ['README.md', 'SPEC.md', 'CHANGELOG.md', 'VERSION', '.gitignore', 'reseau-autorise.txt', 'docs/partage.md']
 NIVEAU_PARTAGE = 'partagé'
-VERSION_CONTROLE = '1.2'   # version de ce contrôle : la revue des outils repère les dossiers qui en embarquent une ancienne
+VERSION_CONTROLE = '1.3'   # version de ce contrôle : la revue des outils repère les dossiers qui en embarquent une ancienne
 FICHIERS_DE_SURETE = {'README.md', 'VERSION', '.gitignore', 'reseau-autorise.txt'}   # sans eux, les contrôles de sûreté ne peuvent pas tourner
 NIVEAU_DURABLE = 'durable'
 
@@ -2013,6 +2013,181 @@ def preparer(options: argparse.Namespace) -> Contexte:
     return ctx
 
 
+# ================================================================ accessibilité (RGAA)
+# La loi (art. 47 de la loi du 11 février 2005) vise aussi les outils internes : intranet, extranet, progiciels.
+# Ce contrôle lit le code ; il ne remplace pas un audit. Sans audit, la seule mention exacte est « non conforme ».
+MENTION_ACCESSIBILITE = re.compile(r'(?i)Accessibilité\s*:\s*(non|partiellement|totalement)\s+conforme')
+FICHE_ACCESSIBILITE = 'docs/accessibilite.md'
+EXT_PAGES = {'.html', '.htm', '.xhtml'}
+EXT_INTERFACE = EXT_PAGES | {'.js', '.mjs', '.cjs', '.ts', '.jsx', '.tsx', '.vue', '.svelte'}
+RE_IMAGE = re.compile(r'(?is)<img\b[^>]*>')
+RE_CHAMP = re.compile(r'(?is)<(input|select|textarea)\b[^>]*>')
+RE_CADRE = re.compile(r'(?is)<iframe\b[^>]*>')
+RE_BOUTON = re.compile(r'(?is)<(button|a)\b([^>]*)>(.*?)</\1\s*>')
+RE_ETIQUETTE = re.compile(r'(?is)<label\b[^>]*>.*?</label\s*>')
+RE_CLIC_INERTE = re.compile(r'(?is)<(div|span|td|tr|li|p|img|section|article)\b[^>]*\bonclick\s*=[^>]*>')
+RE_ZOOM_BLOQUE = re.compile(r'(?is)<meta\b[^>]*name\s*=\s*["\']viewport["\'][^>]*(?:user-scalable\s*=\s*(?:no|0)|maximum-scale\s*=\s*1(?:\.0)?\b)')
+RE_TABINDEX_POSITIF = re.compile(r'(?i)\btabindex\s*=\s*["\'{]?[1-9]')
+RE_CONTOUR_RETIRE = re.compile(r'(?i)outline\s*:\s*(?:none|0)\b')
+RE_CONTOUR_REMPLACE = re.compile(r'(?is):focus(?:-visible|-within)?[^{}]*\{[^}]*(?:outline|box-shadow|border)[^}]*\}')
+NOM_LISIBLE = re.compile(r'(?i)\b(?:aria-label|aria-labelledby|title)\s*=\s*(?:["\'][^"\']*\S[^"\']*["\']|\{)')
+TYPES_SANS_ETIQUETTE = {'hidden', 'submit', 'button', 'reset', 'image'}
+BLOC_MENTION = ('<footer><details><summary>Accessibilité : non conforme</summary><p>Cet outil n\'a pas fait l\'objet d\'un audit '
+                'd\'accessibilité.</p></details></footer>')
+
+
+def attribut(balise: str, nom: str) -> str | None:
+    """Valeur d'un attribut d'une balise, ou None s'il est absent."""
+    trouve = re.search(r'(?is)\b' + nom + r'\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))', balise)
+    return None if not trouve else next(valeur for valeur in trouve.groups() if valeur is not None)
+
+
+def champs_sans_etiquette(texte: str) -> list[int]:
+    """Positions des champs de saisie qu'un lecteur d'écran annoncerait sans dire à quoi ils servent."""
+    etiquettes = [(m.start(), m.end()) for m in RE_ETIQUETTE.finditer(texte)]
+    positions = []
+    for champ in RE_CHAMP.finditer(texte):
+        balise = champ.group(0)
+        genre = (attribut(balise, 'type') or '').lower()
+        if genre in TYPES_SANS_ETIQUETTE or re.search(r'(?i)\shidden\b', balise) or NOM_LISIBLE.search(balise):
+            continue
+        identifiant = attribut(balise, 'id')
+        if identifiant and re.search(r'(?is)<label\b[^>]*\b(?:for|htmlFor)\s*=\s*["\']?' + re.escape(identifiant) + r'(?=["\'\s>])', texte):
+            continue
+        if not any(debut < champ.start() < fin for debut, fin in etiquettes):
+            positions.append(champ.start())
+    return positions
+
+
+def boutons_sans_nom(texte: str) -> list[int]:
+    """Positions des boutons et des liens qui n'ont ni texte ni nom lisible (un bouton fait d'une seule icône, par exemple)."""
+    positions = []
+    for bouton in RE_BOUTON.finditer(texte):
+        nom, attributs, contenu = bouton.group(1).lower(), bouton.group(2), bouton.group(3)
+        if nom == 'a' and not re.search(r'(?i)\bhref\s*=', attributs):
+            continue
+        visible = re.sub(r'(?s)<[^>]+>', '', contenu).replace('&nbsp;', ' ').strip()
+        dans_contenu = re.search(r'(?is)<img\b[^>]*\balt\s*=\s*["\'][^"\']*\S|aria-label\s*=|<title\b', contenu)
+        if not (visible or NOM_LISIBLE.search(attributs) or dans_contenu):
+            positions.append(bouton.start())
+    return positions
+
+
+MOTIFS_ACCESSIBILITE = (
+    (RE_ZOOM_BLOQUE, 'zoom bloqué : retirer user-scalable=no et maximum-scale=1'),
+    (RE_TABINDEX_POSITIF, 'tabindex positif : il casse l\'ordre de parcours au clavier, utiliser 0 ou -1'),
+    (re.compile(r'(?i)<(?:marquee|blink)\b'), 'texte défilant ou clignotant : à retirer'),
+)
+
+
+def defauts_de_balises(texte: str) -> list[tuple[int, str]]:
+    """Défauts repérables balise par balise, avec leur position dans le texte."""
+    defauts = [(m.start(), 'image sans texte de remplacement : ajouter alt="…" (alt="" si l\'image est décorative)')
+               for m in RE_IMAGE.finditer(texte) if not re.search(r'(?i)\salt\b|aria-hidden\s*=\s*["\']true', m.group(0))]
+    defauts += [(p, 'champ de saisie sans étiquette : ajouter <label for="…">, ou aria-label') for p in champs_sans_etiquette(texte)]
+    defauts += [(p, 'bouton ou lien sans nom lisible : mettre un texte, ou aria-label="…"') for p in boutons_sans_nom(texte)]
+    defauts += [(m.start(), 'élément cliquable inutilisable au clavier : utiliser <button>') for m in RE_CLIC_INERTE.finditer(texte)
+                if not (re.search(r'(?i)\brole\s*=', m.group(0)) and re.search(r'(?i)\btabindex\s*=', m.group(0)))]
+    defauts += [(m.start(), 'cadre sans titre : ajouter title="…" à <iframe>') for m in RE_CADRE.finditer(texte)
+                if not re.search(r'(?i)\btitle\s*=', m.group(0))]
+    for motif, message in MOTIFS_ACCESSIBILITE:
+        defauts += [(m.start(), message) for m in motif.finditer(texte)]
+    return defauts
+
+
+def conseils_accessibilite(texte: str, page_entiere: bool) -> list[str]:
+    """Points que la lecture du code ne peut pas trancher : à vérifier par une personne."""
+    conseils = []
+    if page_entiere and not re.search(r'(?i)<h1\b', texte):
+        conseils.append('pas de titre principal (<h1>)')
+    if re.search(r'(?i)<table\b', texte) and not re.search(r'(?i)<th\b', texte):
+        conseils.append('tableau sans cellules d\'en-tête (<th>)')
+    if RE_CONTOUR_RETIRE.search(texte) and not RE_CONTOUR_REMPLACE.search(texte):
+        conseils.append('contour de focus retiré (outline: none) sans remplacement visible')
+    if re.search(r'(?is)<(?:video|audio)\b[^>]*\bautoplay\b', texte):
+        conseils.append('son ou vidéo qui démarre seul')
+    return conseils
+
+
+def defauts_accessibilite(texte: str, page_entiere: bool) -> tuple[list[tuple[int, str]], list[str]]:
+    """Ce que la lecture du code repère : (défauts à corriger, avec leur position ; conseils)."""
+    defauts = defauts_de_balises(texte)
+    if page_entiere:
+        racine = re.search(r'(?is)<html\b[^>]*>', texte)
+        if racine and not re.search(r'(?i)\blang\s*=\s*["\']?[a-z]', racine.group(0)):
+            defauts.append((racine.start(), 'langue de la page non indiquée : <html lang="fr">'))
+        if not re.search(r'(?is)<title\b[^>]*>\s*[^<\s]', texte):
+            defauts.append((0, 'page sans titre : ajouter <title>…</title>'))
+    return defauts, conseils_accessibilite(texte, page_entiere)
+
+
+def audit_accessibilite(ctx: Contexte) -> int | None:
+    """Taux de conformité d'un audit RGAA daté, noté dans docs/accessibilite.md ; None s'il n'y en a pas."""
+    fiche = ctx.texte(ctx.racine / FICHE_ACCESSIBILITE) or ''
+    date = re.search(r'(?im)^[\s*-]*Date de l.audit\s*:\s*\d{1,2}/\d{1,2}/\d{4}', fiche)
+    taux = re.search(r'(?im)^[\s*-]*Taux de conformité\s*:\s*(\d{1,3})\s*%', fiche)
+    return int(taux.group(1)) if date and taux else None
+
+
+def controle_mention_accessibilite(ctx: Contexte, pages: list[Chemin], interfaces: list[Chemin], signaler) -> bool:
+    """La mention exigée par la loi : présente sur chaque page, et « non conforme » tant qu'aucun audit ne dit mieux.
+
+    Sans page entière, on la cherche dans le code de l'interface ; un programme installé (format C) la porte dans « À propos ».
+    Un outil sans aucune interface (un traitement lancé par le serveur) n'a pas de mention à afficher.
+    """
+    textes = {ctx.rel(p): ctx.texte(p) or '' for p in pages}
+    sources = interfaces or (ctx.fichiers_code(EXT_PYTHON) if ctx.format == 'C' else [])
+    if not pages and sources:
+        textes = {'le code de l\'interface': '\n'.join(ctx.texte(p) or '' for p in sources)}
+    sans = [ou for ou, texte in textes.items() if not MENTION_ACCESSIBILITE.search(texte)]
+    if sans:
+        signaler(f'Mention d\'accessibilité absente — {", ".join(sans[:4])} : la loi demande qu\'elle soit clairement visible. Sans audit, '
+                 f'la seule mention exacte est « Accessibilité : non conforme ». Coller en bas de page le bloc de {FICHE_ACCESSIBILITE}, '
+                 f'par exemple : {BLOC_MENTION}')
+    etats = {m.group(1).lower() for texte in textes.values() for m in MENTION_ACCESSIBILITE.finditer(texte)}
+    taux = audit_accessibilite(ctx)
+    for etat, minimum in (('partiellement', 50), ('totalement', 100)):
+        if etat in etats and (taux is None or taux < minimum):
+            ctx.bilan.erreur(f'Mention « Accessibilité : {etat} conforme » sans audit qui la justifie : noter dans {FICHE_ACCESSIBILITE} la date '
+                             f'de l\'audit et un taux de conformité d\'au moins {minimum} %, ou revenir à « non conforme »')
+            return False
+    if not (ctx.racine / FICHE_ACCESSIBILITE).exists():
+        signaler(f'{FICHE_ACCESSIBILITE} manquant : c\'est la déclaration d\'accessibilité de l\'outil (état, moyen de signaler une '
+                 'difficulté, test de cinq minutes). Le recréer avec remettre_a_niveau.py de la skill d\'entretien')
+        return False
+    return not sans
+
+
+def controle_accessibilite(ctx: Contexte) -> None:
+    """Tout outil, même petit, doit être utilisable par une personne handicapée, et dire où il en est.
+
+    Bloquant dès qu'un paquet est fabriqué, à tous les niveaux ; simple alerte en brouillon.
+    """
+    signaler = ctx.bilan.alerte if ctx.brouillon else ctx.bilan.erreur
+    interfaces = ctx.fichiers_code(EXT_INTERFACE)
+    pages, trouves, conseils = [], [], set()
+    for p in interfaces:
+        texte = '\n'.join('' if len(ligne) > LIGNE_MINIFIEE else ligne for ligne in (ctx.texte(p) or '').splitlines())
+        entiere = p.suffix.lower() in EXT_PAGES and re.search(r'(?i)<html\b', texte) is not None
+        if entiere:
+            pages.append(p)
+        defauts, avis = defauts_accessibilite(texte, entiere)
+        trouves += [f'{ctx.rel(p)}:{texte.count(chr(10), 0, position) + 1} : {message}' for position, message in defauts]
+        conseils |= {f'{avis_} ({ctx.rel(p)})' for avis_ in avis}
+    for trouve in trouves[:12]:
+        signaler('Accessibilité — ' + trouve)
+    if len(trouves) > 12:
+        signaler(f'Accessibilité : {len(trouves) - 12} autre(s) défaut(s) du même genre')
+    for conseil in sorted(conseils)[:6]:
+        ctx.bilan.alerte('Accessibilité — à vérifier : ' + conseil)
+    mention = controle_mention_accessibilite(ctx, pages, interfaces, signaler)
+    if mention and not trouves:
+        ctx.bilan.reussi('Accessibilité : mention affichée, aucun défaut repéré par la lecture du code'
+                         + (f' ({len(pages)} page(s))' if pages else ''))
+    ctx.bilan.non_teste('Accessibilité : la lecture du code ne vérifie ni les contrastes, ni l\'usage au clavier, ni le lecteur d\'écran ; '
+                        f'faire le test de cinq minutes de {FICHE_ACCESSIBILITE}. Seul un audit RGAA permet une autre mention que « non conforme »')
+
+
 def controler(ctx: Contexte) -> None:
     controle_fichiers(ctx)
     controle_fichiers_livres(ctx)
@@ -2024,6 +2199,7 @@ def controler(ctx: Contexte) -> None:
     controle_secrets(ctx)
     controle_reseau(ctx)
     controle_csp(ctx)
+    controle_accessibilite(ctx)
     requirements, verrous = controle_dependances(ctx)
     if ctx.format == 'B':
         controle_integration(ctx)
