@@ -97,7 +97,49 @@
       { titre: 'Pas à pas', intro: 'Le traitement d’un lot.', html: '<h4>Déposer</h4><p>…</p><h4>Vérifier</h4><p>…</p><h4>Valider</h4><p>…</p>' },
       { titre: 'Questions fréquentes', intro: 'Les cas qui reviennent.', html: '<details><summary>Le nom proposé est faux</summary><p>Corrigez-le avant de valider.</p></details><details><summary>Une pièce est « à traiter à la main »</summary><p>Renommez-la comme avant, dans la GED.</p></details>' }
     ],
-    nouveautes: { '1.1': '<ul><li>Nouvel onglet <b>Journal</b>.</li><li>Les pièces mal lues sont signalées.</li></ul>' }
+    nouveautes: { '1.1': '<ul><li>Nouvel onglet <b>Journal</b>.</li><li>Les pièces mal lues sont signalées.</li></ul>' },
+    /* Assistant « Une question ? » : questions écrites avec les mots des agents (essais, tickets), réponses courtes.
+       Il cherche aussi tout seul dans le guide, la visite et les messages d'erreur ci-dessous. */
+    assistant: {
+      exemple: 'comment exporter le journal ?',
+      suggestions: ['Quel fichier déposer pour commencer ?', 'Comment corriger un nom proposé ?', 'Une pièce est marquée « à traiter à la main »',
+        'Comment exporter le journal ?', 'Comment annuler un renommage ?'],
+      synonymes: [['pièce', 'scan', 'numérisation'], ['lot', 'paquet', 'série'], ['journal', 'historique', 'traçabilité', 'qui a validé']],
+      questions: [
+        { q: 'Quel fichier déposer pour commencer ?', variantes: ['quels fichiers accepte l’outil', 'format accepté', 'je peux mettre des JPG ?', 'par quoi je commence'],
+          r: '<p>Déposez les <b>PDF issus de la numérisation</b>, intercalaires compris, tels quels. Plusieurs fichiers à la fois, c’est possible.</p><p>Les images (JPG, PNG) et les documents Word ne sont pas acceptés : numérisez-les d’abord en PDF.</p>',
+          montrer: 'depot', ecran: 'depot', chapitre: 'Pas à pas' },
+        { q: 'Comment enregistrer mon travail ?', variantes: ['je perds tout si je ferme ?', 'reprendre plus tard', 'mon travail est-il gardé'],
+          r: '<p>Chaque clic sur <b>Valider</b> renomme la pièce aussitôt : il n’y a rien d’autre à enregistrer. Les pièces non validées restent à traiter ; si vous fermez l’outil, redéposez le lot pour les reprendre.</p>',
+          montrer: 'valider' },
+        { q: 'Comment corriger un nom proposé ?', variantes: ['le nom proposé est faux', 'modifier le nom', 'le nom n’est pas bon'],
+          r: '<p>Cliquez dans la case du nom, corrigez, puis <b>Valider</b>. Tant que vous n’avez pas validé, rien n’est renommé.</p>', montrer: 'nom', ecran: 'tableau' },
+        { q: 'Une pièce est marquée « à traiter à la main »', variantes: ['pièce mal lue', 'pas de nom proposé', 'pièce illisible', 'type inconnu'],
+          r: '<p>L’outil n’a pas su lire la pièce avec certitude. Ouvrez-la, tapez le nom vous-même dans la case, puis validez.</p>', montrer: 'tableau', ecran: 'tableau' },
+        { q: 'Comment annuler un renommage ?', variantes: ['je me suis trompé de nom', 'validé par erreur', 'défaire une validation', 'revenir en arrière'],
+          r: '<p>Une validation ne s’annule pas dans l’outil. Le journal donne la pièce et le nom attribué : renommez le fichier à la main dans le dossier, ou demandez au référent.</p>', montrer: 'journal' },
+        { q: 'Où voir qui a validé quoi ?', variantes: ['qui a renommé cette pièce', 'voir l’historique'],
+          r: '<p>Onglet <b>Journal</b> : qui a validé chaque pièce, quand, et avec quel nom.</p>', montrer: 'journal' },
+        { q: 'Comment exporter le journal ?', variantes: ['sortir le journal en Excel', 'récupérer l’historique dans un tableur'],
+          r: '<p>Bouton <b>Exporter le journal</b>, en haut à droite : un fichier CSV arrive dans vos Téléchargements ; il s’ouvre avec Excel ou LibreOffice Calc.</p>', montrer: 'exporter' },
+        { q: 'Comment imprimer ?', variantes: ['version papier', 'imprimer le tableau'],
+          r: '<p>Bouton <b>Imprimer</b> : seul le tableau s’imprime, sans les boutons. Pour le mode d’emploi sur papier, ouvrez le guide puis « Imprimer le guide ».</p>', montrer: 'imprimer' },
+        { q: 'Comment rechercher une pièce ?', variantes: ['trouver une ligne', 'chercher un nom dans le tableau'],
+          r: '<p>Utilisez la recherche du navigateur : <b>Ctrl + F</b>, puis tapez une partie du nom ou du numéro de lot.</p>' },
+        { q: 'Combien de pièces par lot ?', variantes: ['taille maximale d’un lot', 'limite de fichiers', 'gros lot'],
+          r: '<p>Jusqu’à 200 pièces par lot. Au-delà, découpez le lot : l’outil reste rapide.</p>' },
+        { q: 'Quelle règle pour écrire les noms ?', variantes: ['convention de nommage', 'format du nom', 'majuscules'],
+          r: '<p>NOM en capitales, puis Prénom : par exemple <b>PETIT Jules</b>. Pour un nom composé, gardez le tiret : <b>MARTIN-DURAND Léa</b>.</p>' },
+        { q: 'Le dépôt ne réagit pas', variantes: ['rien ne se passe quand je glisse les fichiers', 'le fichier ne se charge pas'],
+          r: '<p>Vérifiez que ce sont bien des PDF. Sinon, cliquez dans la zone et choisissez les fichiers. Si rien ne bouge, rechargez la page (F5) : les pièces déjà validées restent renommées.</p>', montrer: 'depot' },
+        { q: 'Peut-on travailler sans souris ?', variantes: ['raccourcis clavier', 'au clavier', 'touches'],
+          r: '<p>Oui : Tab passe d’une case à l’autre, Entrée actionne le bouton sélectionné. Dans la visite guidée : flèches ← → et Échap.</p>' }
+      ],
+      erreurs: {
+        'E-DEPOT-01': { titre: 'Ce fichier n’est pas un PDF', r: '<p>Seuls les PDF sont acceptés. Numérisez le document en PDF, puis redéposez-le.</p>', montrer: 'depot' },
+        'E-NOM-02': { titre: 'Nom déjà utilisé dans le lot', r: '<p>Deux pièces ne peuvent pas porter le même nom. Ajoutez un complément (date, numéro) au second.</p>', montrer: 'nom' }
+      }
+    }
   });
 </script>
 <footer>

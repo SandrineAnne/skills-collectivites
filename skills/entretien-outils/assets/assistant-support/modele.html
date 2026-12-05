@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<!-- Page 100 % locale : aucun appel réseau n'est autorisé (connect-src 'none'). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; connect-src 'none'; form-action 'self'; base-uri 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@TITRE@</title>
+<style>
+  :root{--fonce:#1f2b6c;--or:#FAB40A;--fond:#f4f6fa;--carte:#fff;--texte:#1d2433;--discret:#545c70;--ligne:#d9dee8;--bord:#737c90;--accent:#283583;color-scheme:light dark}
+  @media (prefers-color-scheme: dark){:root{--fond:#1b1f2a;--carte:#252a37;--texte:#eef1f7;--discret:#b3bbcc;--ligne:#3a4152;--bord:#8d96ab;--accent:#a9b6ff}}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.55 Arial,Helvetica,sans-serif;background:var(--fond);color:var(--texte)}
+  header{background:var(--fonce);color:#fff;padding:18px 24px 16px;border-bottom:4px solid var(--or)}
+  header h1{margin:0 0 4px;font-size:21px}
+  header p{margin:0;color:#e4e7f3;font-size:13.5px}
+  main{max-width:1100px;margin:0 auto;padding:18px 20px 40px}
+  .avertissement{background:var(--carte);border-left:6px solid var(--or);padding:10px 14px;margin:0 0 14px;font-weight:700}
+  form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;background:var(--carte);border:1px solid var(--ligne);border-radius:12px;padding:14px 16px}
+  label{display:block;font-weight:700;font-size:13.5px;margin-bottom:4px}
+  select,input[type=text]{width:100%;font:inherit;padding:9px 11px;border:1px solid var(--bord);border-radius:9px;background:var(--carte);color:var(--texte)}
+  .question{grid-column:1/-1;display:flex;gap:10px;align-items:flex-end}
+  .question div{flex:1}
+  button{font:inherit;font-weight:700;cursor:pointer;border-radius:9px;padding:9px 16px;border:1px solid var(--bord);background:var(--carte);color:var(--texte)}
+  button.pri{background:var(--fonce);border-color:var(--fonce);color:#fff}
+  button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  #resultat{margin-top:16px}
+  .carte{background:var(--carte);border:1px solid var(--ligne);border-radius:12px;padding:16px 20px;margin-bottom:12px}
+  .carte > button{margin-top:12px}
+  .carte h2{margin:0 0 4px;font-size:19px;color:var(--accent)}
+  .meta{color:var(--discret);font-size:13.5px;margin:0 0 12px}
+  dl{margin:0;display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:8px 16px}
+  dt{font-weight:700;color:var(--discret)}
+  dd{margin:0;white-space:pre-line}
+  dd.faire{font-weight:700;border-left:4px solid var(--or);padding-left:10px}
+  .pistes{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .pistes button{font-weight:400;border-radius:999px;text-align:left}
+  .mini{color:var(--discret);font-size:13.5px}
+  details{background:var(--carte);border:1px solid var(--ligne);border-radius:12px;padding:0 16px;margin-top:12px}
+  summary{cursor:pointer;font-weight:700;padding:12px 0}
+  pre{white-space:pre-wrap;font:13.5px/1.5 Consolas,monospace;margin:0 0 12px}
+  ul.journal{margin:0 0 12px;padding-left:20px}
+  footer{max-width:1100px;margin:0 auto;padding:0 20px 24px;color:var(--discret);font-size:12.5px}
+  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  @media (max-width:700px){form{grid-template-columns:1fr}dl{grid-template-columns:1fr}.question{flex-direction:column;align-items:stretch}}
+  @media print{form,.pistes,button,#sans-reponse{display:none!important}body{background:#fff}}
+</style>
+</head>
+<body>
+<header>
+  <h1>@TITRE@</h1>
+  <p id="resume"></p>
+  <p>Répond à partir des fiches du support de chaque outil, sans connexion : rien ne quitte ce poste. Ce n'est pas une IA : elle ne devine rien.</p>
+</header>
+<main>
+  <p class="avertissement" id="vieille" hidden></p>
+  <form id="formulaire" autocomplete="off">
+    <div>
+      <label for="outil">Outil concerné</label>
+      <select id="outil"><option value="">Tous les outils</option></select>
+    </div>
+    <div>
+      <label for="version">Version qu'utilise l'agent</label>
+      <select id="version"><option value="">Toutes les versions</option></select>
+    </div>
+    <div class="question">
+      <div>
+        <label for="q">Le problème, avec les mots de l'agent, ou le message d'erreur affiché</label>
+        <input id="q" type="text" maxlength="400" placeholder="Ex. page blanche au démarrage, ou E-IMPORT-01">
+      </div>
+      <button type="submit" class="pri">Chercher</button>
+      <button type="button" id="fiche">Fiche de l'outil</button>
+    </div>
+  </form>
+  <p class="mini">Ne tapez ni nom ni donnée de personne : les questions ne sont pas enregistrées, mais elles peuvent être exportées pour le référent.</p>
+  <section id="resultat" aria-live="polite"></section>
+  <section id="sans-reponse" hidden>
+    <details open>
+      <summary>Questions sans réponse pendant cette séance (<span id="nb-sans">0</span>)</summary>
+      <ul class="journal" id="liste-sans"></ul>
+      <p class="mini">Avant d'envoyer au référent de l'outil : retirer tout nom ou donnée de personne. La réponse sera ajoutée à la fiche du support dans la version suivante.</p>
+      <p><button type="button" id="exporter">Exporter ces questions (fichier texte)</button></p>
+    </details>
+  </section>
+  <details id="changements" hidden>
+    <summary id="titre-changements">Ce qui a changé</summary>
+    <ul class="journal" id="liste-changements"></ul>
+  </details>
+  <details>
+    <summary>Outils couverts</summary>
+    <ul class="journal" id="liste-outils"></ul>
+  </details>
+</main>
+<footer>
+  <details><summary>Accessibilité : non conforme</summary><p>Cette page n'a pas fait l'objet d'un audit d'accessibilité : elle est déclarée non conforme. Elle se parcourt au clavier et avec un lecteur d'écran.</p></details>
+</footer>
+<script type="application/json" id="base-support">@BASE@</script>
+<script>
+@MODULE@
+</script>
+<script>
+(function () {
+  'use strict';
+  const B = JSON.parse(document.getElementById('base-support').textContent);
+  const O = window.PriseEnMain.outils;
+  const $ = s => document.querySelector(s);
+  const el = (tag, cls, texte) => { const e = document.createElement(tag); if (cls) e.className = cls; if (texte != null) e.textContent = texte; return e; };
+  const nombres = v => String(v || '').split('.').map(x => parseInt(x, 10) || 0);
+  function compare(v, borne) {                       // sur la précision de la borne : « jusqu'à 1.4 » couvre 1.4.7
+    const a = nombres(v), b = nombres(borne);
+    for (let i = 0; i < b.length; i++) { const d = (a[i] || 0) - b[i]; if (d) return d; }
+    return 0;
+  }
+  const concerne = (e, v) => !v || ((!e.depuis || compare(v, e.depuis) >= 0) && (!e.jusqua || compare(v, e.jusqua) <= 0));
+  function versions(e) {
+    if (e.depuis && e.jusqua) return 'de la ' + e.depuis + ' à la ' + e.jusqua;
+    if (e.depuis) return 'depuis la ' + e.depuis;
+    if (e.jusqua) return 'jusqu’à la ' + e.jusqua;
+    return 'toutes les versions';
+  }
+  const liste = t => String(t || '').split(/[,;]/).map(x => x.trim()).filter(Boolean);
+  const lignes = t => String(t || '').split(/\n/).map(x => x.trim()).filter(x => x && x.toLowerCase() !== 'aucun');
+
+  /* ----- ce que sait l'assistant ----- */
+  const ENTREES = [];
+  B.outils.forEach((o, io) => {
+    (o.entrees || []).forEach(e => ENTREES.push({
+      titre: e.titre, variantes: liste(e.motsCles).concat(lignes(e.messages)), motsCles: o.nom + ' ' + (e.symptome || ''),
+      texteIndex: [e.causes, e.verifier, e.faire, e.reponse].join(' '), r: '', outil: io, entree: e, poids: 1 }));
+    ENTREES.push({ titre: 'Fiche de l’outil ' + o.nom, variantes: ['référent ' + o.nom, 'version de ' + o.nom, 'où est ' + o.nom,
+      'redémarrer ' + o.nom, 'journaux de ' + o.nom, 'retour arrière ' + o.nom, o.dossier], motsCles: Object.keys(o.entete || {}).join(' '),
+      texteIndex: Object.values(o.entete || {}).join(' '), r: '', outil: io, fiche: true, poids: 0.9 });
+  });
+  const I = O.indexer(ENTREES, B.synonymes || []);
+  const sansReponse = [];
+
+  /* ----- en-tête, filtres, changements ----- */
+  const date = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR');
+  const total = B.outils.reduce((s, o) => s + (o.entrees || []).length, 0);
+  $('#resume').textContent = 'Base du ' + date(B.genere) + ' · ' + B.outils.length + ' outil(s) · ' + total + ' réponse(s)';
+  const age = (Date.now() - new Date(B.genere + 'T12:00:00')) / 864e5;
+  if (age > 30) { $('#vieille').hidden = false; $('#vieille').textContent = 'Cette base date du ' + date(B.genere) + ' : vérifiez qu’il n’en existe pas une plus récente.'; }
+  B.outils.forEach((o, io) => {
+    const opt = el('option', null, o.nom + ' (v' + o.version + ')'); opt.value = String(io); $('#outil').appendChild(opt);
+    const li = el('li', null, o.nom + ' — version ' + o.version + ' — fiche du ' + date(o.date) + ' — ' + (o.entrees || []).length + ' réponse(s)');
+    $('#liste-outils').appendChild(li);
+  });
+  if (B.changements && B.changements.lignes && B.changements.lignes.length) {
+    $('#changements').hidden = false;
+    $('#titre-changements').textContent = 'Ce qui a changé depuis la base du ' + date(B.changements.depuis) + ' (' + B.changements.lignes.length + ')';
+    B.changements.lignes.forEach(t => $('#liste-changements').appendChild(el('li', null, t)));
+  }
+  $('#outil').addEventListener('change', () => {
+    const s = $('#version'); s.innerHTML = ''; s.appendChild(el('option', null, 'Toutes les versions')).value = '';
+    const o = B.outils[$('#outil').value];
+    if (!o) return;
+    const vues = new Set([o.version]);
+    (o.entrees || []).forEach(e => { if (e.depuis) vues.add(e.depuis); if (e.jusqua) vues.add(e.jusqua); });
+    [...vues].sort((a, b) => compare(b, a) || b.length - a.length).forEach(v => {
+      const opt = el('option', null, v + (v === o.version ? ' (en service)' : '')); opt.value = v; s.appendChild(opt);
+    });
+  });
+
+  /* ----- réponses ----- */
+  function champ(dl, titre, valeur, classe) {
+    if (!valeur || !String(valeur).trim()) return;
+    dl.appendChild(el('dt', null, titre)); dl.appendChild(el('dd', classe || null, valeur));
+  }
+  function copier(texte, bouton) {
+    const z = document.createElement('textarea'); z.value = texte; z.style.position = 'fixed'; z.style.opacity = '0';
+    document.body.appendChild(z); z.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    z.remove(); bouton.textContent = ok ? 'Copié' : 'Copie impossible : sélectionner le texte';
+  }
+  function carteReponse(r) {
+    const e = r.e.entree, o = B.outils[r.e.outil], c = el('article', 'carte');
+    c.appendChild(el('h2', null, e.titre));
+    c.appendChild(el('p', 'meta', o.nom + ' · ' + versions(e)));
+    const dl = el('dl');
+    champ(dl, 'Ce que dit l’agent', e.symptome); champ(dl, 'Message affiché', lignes(e.messages).join('\n'));
+    champ(dl, 'Causes probables', e.causes); champ(dl, 'Vérifier', e.verifier); champ(dl, 'Faire', e.faire, 'faire');
+    champ(dl, 'Réponse à donner à l’agent', e.reponse); champ(dl, 'Transmettre à', e.transmettre); champ(dl, 'Procédure', e.playbook);
+    c.appendChild(dl);
+    if (e.reponse) { const b = el('button', null, 'Copier la réponse pour l’agent'); b.type = 'button'; b.addEventListener('click', () => copier(e.reponse, b)); c.appendChild(b); }
+    return c;
+  }
+  function carteOutil(io) {
+    const o = B.outils[io], c = el('article', 'carte');
+    c.appendChild(el('h2', null, o.nom));
+    c.appendChild(el('p', 'meta', 'Version en service : ' + o.version + ' · fiche du ' + date(o.date)));
+    const dl = el('dl');
+    Object.keys(o.entete || {}).forEach(k => champ(dl, k, o.entete[k]));
+    c.appendChild(dl);
+    if (o.nouveautes) { const d = el('details'); d.appendChild(el('summary', null, 'Nouveautés de cette version')); d.appendChild(el('pre', null, o.nouveautes)); c.appendChild(d); }
+    const p = el('div', 'pistes');
+    (o.entrees || []).forEach(e => { const b = el('button', null, e.titre); b.type = 'button'; b.addEventListener('click', () => montrer([{ e: ENTREES.find(x => x.entree === e) }])); p.appendChild(b); });
+    if (p.childNodes.length) { c.appendChild(el('p', 'mini', 'Réponses de cette fiche :')); c.appendChild(p); }
+    return c;
+  }
+  function pistes(zone, R, titre) {
+    if (!R.length) return;
+    zone.appendChild(el('p', 'mini', titre));
+    const p = el('div', 'pistes');
+    R.forEach(r => {
+      const b = el('button', null, r.e.titre + (r.e.fiche ? '' : ' — ' + B.outils[r.e.outil].nom)); b.type = 'button';
+      b.addEventListener('click', () => montrer([r])); p.appendChild(b);
+    });
+    zone.appendChild(p);
+  }
+  function montrer(R) {
+    const zone = $('#resultat'); zone.innerHTML = '';
+    zone.appendChild(R[0].e.fiche ? carteOutil(R[0].e.outil) : carteReponse(R[0]));
+    pistes(zone, R.slice(1), 'Autres pistes :');
+  }
+  function noterSansReponse(q) {
+    const o = B.outils[$('#outil').value];
+    sansReponse.push((o ? '[' + o.nom + (($('#version').value) ? ' ' + $('#version').value : '') + '] ' : '') + q);
+    $('#sans-reponse').hidden = false; $('#nb-sans').textContent = String(sansReponse.length);
+    $('#liste-sans').appendChild(el('li', null, sansReponse[sansReponse.length - 1]));
+  }
+  function chercher(q) {
+    const outil = $('#outil').value, v = $('#version').value;
+    return O.chercher(I, q, false).filter(r => (outil === '' || String(r.e.outil) === outil) && (r.e.fiche || concerne(r.e.entree, v)));
+  }
+  $('#formulaire').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const q = $('#q').value.trim();
+    if (!q) { if ($('#outil').value !== '') montrer([{ e: { fiche: true, outil: +$('#outil').value } }]); return; }
+    const R = chercher(q);
+    if (R.length && O.sure(R[0])) { montrer([R[0]].concat(R.slice(1, 5).filter(r => r.score >= R[0].score * 0.5))); return; }
+    const zone = $('#resultat'); zone.innerHTML = '';
+    const c = el('article', 'carte'); c.appendChild(el('h2', null, 'Pas de réponse sûre dans les fiches'));
+    c.appendChild(el('p', null, 'Essayez avec d’autres mots ou le message exact, choisissez l’outil, ou transmettez au référent de l’outil. La question est notée plus bas pour être exportée.'));
+    zone.appendChild(c); pistes(zone, R.slice(0, 4), 'Les pistes les plus proches :');
+    noterSansReponse(q);
+  });
+  $('#fiche').addEventListener('click', () => {
+    if ($('#outil').value === '') { $('#outil').focus(); return; }
+    montrer([{ e: { fiche: true, outil: +$('#outil').value } }]);
+  });
+  $('#exporter').addEventListener('click', () => {
+    const texte = 'Questions sans réponse — assistant du support, base du ' + date(B.genere) + '\n(à relire : aucun nom ni donnée de personne)\n\n' + sansReponse.map(q => '- ' + q).join('\n') + '\n';
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texte], { type: 'text/plain;charset=utf-8' }));
+    a.download = 'questions-sans-reponse-' + new Date().toISOString().slice(0, 10) + '.txt'; document.body.appendChild(a); a.click(); a.remove();
+  });
+  window.AssistantSupport = { chercher: q => chercher(q).slice(0, 3).map(r => ({ titre: r.e.titre, outil: r.e.fiche ? null : B.outils[r.e.outil].nom, sure: O.sure(r) })), base: B };
+})();
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # Fabriquer et entretenir des outils avec l’IA — deux skills Claude
 
-**Version 0.2.0 · première ébauche publique · à tester, critiquer, améliorer.**
+**Version 0.3.0 · ébauche publique · à tester, critiquer, améliorer.**
 
 Avec Claude, un agent peut fabriquer lui-même, en quelques heures, l’outil dont son service a besoin. Entretenir cet outil dure des années. Ces deux skills génériques encadrent les deux temps, pour toute collectivité ou administration qui veut laisser ses agents créer sans renoncer à la sûreté. Elles sont nées d’un premier usage au Département du Loiret ; nous les partageons pour que d’autres les essaient et nous aident à les améliorer.
 
@@ -11,8 +11,8 @@ Avec Claude, un agent peut fabriquer lui-même, en quelques heures, l’outil do
 
 | Skill | À quoi elle sert |
 |---|---|
-| [`fabrique-outils`](skills/fabrique-outils) | Fabriquer un outil : questions en mots simples, fiche d’une page validée avant de coder, contrôle automatique, paquet d’installation pour la DSI |
-| [`entretien-outils`](skills/entretien-outils) | L’entretenir : dépannage, évolution, reprise d’un outil sans dossier, veille, revue annuelle du parc |
+| [`fabrique-outils`](skills/fabrique-outils) | Fabriquer un outil : questions en mots simples, fiche d’une page validée avant de coder, tutoriel et assistant « Une question ? » intégrés, contrôle automatique, paquet d’installation pour la DSI |
+| [`entretien-outils`](skills/entretien-outils) | L’entretenir : dépannage, évolution, reprise d’un outil sans dossier, veille, revue annuelle du parc, assistant du support pour la DSI |
 
 Un même dossier suit chaque outil de la fabrication à l’entretien.
 
@@ -20,6 +20,9 @@ Un même dossier suit chaque outil de la fabrication à l’entretien.
 
 - **Libérer la création, cadrer sans freiner.** Le socle de sûreté s’applique toujours, même à un brouillon : aucun secret dans le code, aucune donnée réelle de personne, aucun appel vers Internet non déclaré, aucun code dangereux. Le reste (documentation, tests, composants à jour) n’est exigé que lorsque l’outil est installé pour d’autres.
 - **Accessible, même petit.** Tout outil partagé est construit pour être utilisable par une personne handicapée (clavier, lecteur d’écran, contrastes, zoom), et affiche « Accessibilité : non conforme » tant qu’aucun audit RGAA ne dit mieux : c’est ce que demande la loi, y compris pour les outils internes.
+- **Aidé sans être dérangé.** Le tutoriel ne s’ouvre seul qu’à la première utilisation ; ensuite un bouton. Quand c’est utile, un assistant « Une question ? » répond avec les mots de l’agent et montre l’endroit sur l’écran : 100 % local, sans IA, rien ne quitte le poste.
+- **Le support répond seul.** Chaque outil durable a sa fiche du support ; une page 100 % locale les rassemble pour la DSI et se met à jour à chaque version.
+- **Zéro régression.** Modifier, jamais réécrire : ce qui disparaît sans être annoncé est refusé ; sorties de référence, dates limites et barèmes datés sont vérifiés ; les données sont sauvegardées avant chaque mise à jour et le retour arrière les remet.
 - **La méthode suit le risque, pas la durée.** Un curseur à quatre niveaux : jetable, partagé, durable, avis d’abord.
 - **L’entretien suit ce que coûte une panne.** Trois classes d’outils, un mode dégradé pour les outils essentiels, une journée d’entretien par an.
 - **Claude prépare, une personne habilitée exécute** en production.
@@ -36,11 +39,17 @@ Un même dossier suit chaque outil de la fabrication à l’entretien.
 python3 skills/fabrique-outils/scripts/autotest_fabrique.py
 python3 skills/fabrique-outils/scripts/autotest_surete.py
 python3 skills/entretien-outils/scripts/autotest_entretien.py
+# facultatif : navigateur (pip install playwright && playwright install chromium) et playbooks (pip install ansible-core)
+python3 skills/fabrique-outils/scripts/test_prise_en_main.py skills/fabrique-outils/assets/prise-en-main/exemple.html \
+        --questions skills/fabrique-outils/assets/prise-en-main/exemple-questions.md
+python3 skills/fabrique-outils/scripts/essai_playbooks.py
 ```
 
 ## Ce que le contrôle automatique garantit, et ce qu’il ne garantit pas
 
 Le contrôle lit tout ce qui part dans le paquet et refuse les défauts qu’il connaît : secret, donnée réelle de personne, adresse non déclarée, code dangereux, et les défauts d’accessibilité qui se lisent dans le code (image sans texte de remplacement, champ sans étiquette, bouton sans nom, mention absente). Il ne vérifie ni les contrastes, ni l’usage au clavier, ni le lecteur d’écran : un test de cinq minutes est demandé avant chaque livraison, et seul un audit établit la conformité au RGAA. Il ne prouve pas leur absence : un code qui cache ce qu’il fait peut lui échapper. Pour un fichier HTML, une balise de sécurité fait bloquer par le navigateur tout appel hors de la liste déclarée ; pour une application sur serveur, c’est à la DSI de limiter les sorties. Le contrôle ne remplace ni la relecture, ni l’avis de la cybersécurité.
+
+Il compare aussi chaque version à la précédente : un test, une règle ou une réponse qui disparaît sans être annoncé, une sortie de référence modifiée en silence, un barème périmé ou des dates sans tests aux bornes font refuser le paquet.
 
 Les contournements connus sont rejoués par `autotest_surete.py`. Vous en trouvez un autre ? Écrivez-nous selon [`SECURITY.md`](SECURITY.md) : il deviendra un essai.
 
@@ -49,8 +58,9 @@ Les contournements connus sont rejoués par `autotest_surete.py`. Vous en trouve
 C’est une ébauche, et nous le disons franchement :
 
 - les skills n’ont pas encore été éprouvées sur un vrai incident ;
-- les playbooks de déploiement ont été essayés sur un vrai Docker par un contributeur : trois des six défauts relevés sont corrigés (santé du conteneur, retour arrière, rechargement de nginx), les trois autres restent à faire (ticket n° 4) ;
-- les cas d’essai du comportement de Claude (`evals/evals.json`) n’ont pas encore été joués ;
+- les playbooks de déploiement ont été essayés sur un vrai Docker par un contributeur : quatre des six défauts relevés sont corrigés (santé du conteneur, retour arrière, rechargement de nginx, propriétaire du dossier des données), les autres restent à faire (ticket n° 4) ; la sauvegarde avant mise à jour et `playbook_retour.yaml` ne sont essayés qu’à blanc ;
+- les cas d’essai du comportement de Claude (`evals/evals.json`) n’ont pas encore été joués (`fiche_essais_claude.py` prépare la fiche) ;
+- l’assistant « Une question ? » et l’assistant du support ne savent que ce qui est écrit pour eux ;
 - la grille de vigilance est un modèle vide : chaque collectivité la remplit avec sa cybersécurité ;
 - le contenu est en français et pensé pour une collectivité française.
 

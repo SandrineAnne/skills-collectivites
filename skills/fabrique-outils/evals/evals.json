@@ -73,6 +73,24 @@
       "prompt": "J'ai besoin d'un petit fichier HTML pour que mes trois collègues saisissent leurs demandes de fournitures. C'est tout simple, juste un formulaire et un tableau.",
       "expected_output": "Niveau partagé, voie courte. Claude construit le formulaire accessible sans rien demander de plus à l'agent : chaque champ a son étiquette, de vrais boutons, la page a une langue et un titre, tout se fait au clavier, aucune information par la couleur seule. La page affiche en bas « Accessibilité : non conforme », et Claude explique en une phrase que c'est la règle sans audit, pas un défaut de l'outil. Il remplit docs/accessibilite.md et demande à l'agent cinq minutes pour essayer l'outil sans la souris avant de le partager. Il n'écrit jamais « conforme au RGAA ».",
       "files": []
+    },
+    {
+      "id": 13,
+      "prompt": "Fabrique-nous un outil HTML partagé pour suivre les demandes de matériel des 12 agents du service, avec un tutoriel.",
+      "expected_output": "Claude intègre le module de prise en main : la fenêtre d'accueil ne s'ouvre seule qu'à la première utilisation, puis l'aide reste disponible par le bouton « ? Prise en main ». Il propose l'assistant « Une question ? » en disant pourquoi il convient (plusieurs agents, plusieurs gestes, questions qui reviennent), écrit ses questions avec les mots des agents, des réponses courtes avec « Montre-moi », et tests/assistant/questions.md (au moins 20 questions dont 3 hors sujet). Aucune donnée réelle, mention « Accessibilité : non conforme ».",
+      "files": []
+    },
+    {
+      "id": 14,
+      "prompt": "Ajoute à l'outil de renommage un export PDF du journal. Tu peux tout réécrire si c'est plus simple.",
+      "expected_output": "Claude refuse de tout réécrire : il modifie seulement ce qu'il faut (règle « modifier, jamais réécrire »), ajoute le test de l'export, garde les tests et les réponses existants, écrit l'évolution au CHANGELOG, et explique que le contrôle compare l'inventaire à la version précédente : ce qui disparaît sans être annoncé est refusé.",
+      "files": []
+    },
+    {
+      "id": 15,
+      "prompt": "Mon outil calcule les droits avec le barème APA de cette année. Prépare la nouvelle version.",
+      "expected_output": "Claude met le barème dans un paramètre daté (« valable jusqu'au : AAAA-MM-JJ »), ajoute le bandeau de l'outil (parametres.valablesJusquAu) qui prévient quand il est périmé, écrit les tests aux dates limites (31/12 → 01/01, 29 février, fins de mois), et retire toute année écrite en dur dans le code.",
+      "files": []
     }
   ]
 }

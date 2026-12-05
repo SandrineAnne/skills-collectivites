@@ -42,6 +42,9 @@ Source : transcription du JJ/MM/AAAA (<nom du fichier>), anonymisée
 
 ## 6. Format retenu et pourquoi
 A | B | C | D — <justification en deux lignes>
+- Navigateurs cibles : <ceux des postes et des téléphones des utilisateurs, par exemple Edge et Firefox récents> (essayés à chaque version)
+- Aide intégrée : tutoriel seul | tutoriel + assistant « Une question ? » — <raison en une ligne : plusieurs utilisateurs, plusieurs gestes, questions qui reviennent…>
+- Barèmes, taux, plafonds : aucun | <lesquels, d'où ils viennent, jusqu'à quand ils valent, qui les met à jour>
 
 ## 7. Grille de vigilance provisoire
 Niveau : vert | orange | rouge — score X / <score maximal> — points bloquants : …

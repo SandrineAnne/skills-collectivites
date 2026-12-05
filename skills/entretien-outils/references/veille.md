@@ -10,8 +10,11 @@ Un outil vieillit même quand personne n'y touche : ses composants perdent leur 
 | Chaque semestre | Outils de classe 1 : restauration, composants, mode dégradé essayé, usage | Cellule, chefs de projet, référents |
 | Une fois par an | Journée d'entretien : chaque outil passe par cette skill ; revue du parc | Cellule, référents, DSI |
 | À tout moment | Faille annoncée : `veille_outils.py --chercher` | Cellule, DSI, cybersécurité |
+| Après chaque version d'un outil | Assistant du support régénéré (`assembler_support.py`) ; la revue le rappelle avec `--base-support` | Cellule |
+| Avant chaque 1er janvier (et à chaque texte qui change un barème) | Barèmes, taux et plafonds datés « valable jusqu'au » : la revue les signale 60 jours avant | Référents métier |
+| À chaque nouvelle version de Claude, et à chaque changement des skills | Cas d'essai des deux skills rejoués à la main (`fiche_essais_claude.py`), fiche rangée dans `evals/passages/` | Cellule |
 
-La revue signale aussi : un outil **sans classe**, un outil de **classe 1** resté au niveau partagé, sans mode dégradé ou sans suppléant, et un dossier dont le **contrôle embarqué est ancien** (à mettre à jour avec `remettre_a_niveau.py --mettre-a-jour-fabriquer` pour qu'il profite des dernières règles de sûreté).
+La revue signale aussi : un **barème périmé** (à traiter maintenant : les résultats peuvent être faux), un **module de tutoriel ancien** (l'accueil revient à chaque lancement : `remettre_a_niveau.py --module-prise-en-main`), un outil durable **sans fiche du support** ou **sans inventaire de non-régression**, un outil **sans classe**, un outil de **classe 1** resté au niveau partagé, sans mode dégradé ou sans suppléant, et un dossier dont le **contrôle embarqué est ancien** (à mettre à jour avec `remettre_a_niveau.py --mettre-a-jour-fabriquer` pour qu'il profite des dernières règles de sûreté).
 
 **Après un correctif du contrôle** (une nouvelle version de `fabriquer.py`), remettre chaque dossier à niveau (`remettre_a_niveau.py --mettre-a-jour-fabriquer`) et le repasser au contrôle : un outil accepté par l'ancien contrôle peut être refusé par le nouveau, et c'est justement ce qu'on cherche. La revue le fait d'un coup : `veille_outils.py <parc> --controler --fabrique <skill fabrique-outils>` contrôle chaque outil avec le contrôle de la skill, jamais avec celui qu'il embarque, et place en « à traiter maintenant » tout outil dont le contrôle est antérieur au correctif de sûreté (1.2).
 

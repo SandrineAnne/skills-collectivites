@@ -26,3 +26,38 @@ jobs:
         run: python skills/fabrique-outils/scripts/autotest_surete.py
       - name: Autotest de l'entretien
         run: python skills/entretien-outils/scripts/autotest_entretien.py
+
+  navigateurs:
+    # Le tutoriel et l'assistant des outils sont essayés dans les trois moteurs des navigateurs du marché.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        navigateur: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer Playwright et le navigateur
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps ${{ matrix.navigateur }}
+      - name: Tutoriel et assistant de l'exemple
+        working-directory: skills/fabrique-outils
+        run: >
+          python scripts/test_prise_en_main.py assets/prise-en-main/exemple.html
+          --navigateurs ${{ matrix.navigateur }} --questions assets/prise-en-main/exemple-questions.md
+
+  playbooks:
+    # Déploiement, contrôle, sauvegarde avant mise à jour et retour arrière, joués à blanc (faux moteur de conteneurs).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer ansible-core
+        run: python -m pip install ansible-core
+      - name: Playbooks à blanc
+        run: python skills/fabrique-outils/scripts/essai_playbooks.py

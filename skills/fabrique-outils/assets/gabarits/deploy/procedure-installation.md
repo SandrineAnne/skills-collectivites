@@ -15,5 +15,15 @@ Toujours dans cet ordre : serveur de test, puis serveur de production. Le moteur
 ## À la main
 Mêmes étapes : copier `compose.yaml`, `.env.exemple` et `{{NOM}}.conf` dans `/data/apps/{{NOM}}`, créer `.env` (droits 600), puis `podman compose up -d` (ou `docker compose up -d`).
 
+## Sauvegarde avant chaque mise à jour
+`playbook_deploy.yaml` arrête l'application, puis copie le dossier `data`, le `compose.yaml`, le vhost et la version en service dans `sauvegardes/avant-maj_<date>_v<version>.tar.gz` (droits 600, les 5 dernières gardées). Une base de données dans un conteneur s'exporte d'abord dans `data/` (variable `commande_export_avant`). Cette copie ne remplace pas la sauvegarde de la supervision : elle sert au retour arrière immédiat.
+
 ## Retour arrière
-L'image précédente est conservée sous l'étiquette `avant-maj` (rejouer la même version ne la déplace pas). Pour revenir : remettre cette étiquette à la place de la version dans `compose.yaml`, relancer `up -d`, puis `playbook_check.yaml`. Si les données ont changé de forme, restaurer la sauvegarde faite avant la mise à jour.
+`playbook_retour.yaml` (mêmes variables ; `sauvegarde=…` pour une archive plus ancienne) remet les données et les fichiers de la version précédente, relance, attend que l'application réponde, puis rappelle de lancer `playbook_check.yaml`. Rien n'est effacé : les données de la version abandonnée restent dans `data.abandonnee_<date>`, avec les saisies faites depuis la mise à jour, que le référent décide de rapatrier. L'image précédente reste aussi disponible sous l'étiquette `avant-maj`.
+
+À la main : arrêter (`podman compose stop`), renommer `data` en `data.abandonnee_<date>`, extraire l'archive (`tar -xzpf sauvegardes/avant-maj_….tar.gz`), relancer `up -d`, puis `playbook_check.yaml`.
+
+Sans sauvegarde avant-maj (premier déploiement, dossier perdu) : restaurer la sauvegarde de la supervision.
+
+## Données qui changent de forme (migration)
+Toute migration de données a soit une étape de retour écrite et essayée, soit pour retour arrière la restauration de la sauvegarde avant-maj, dite dans le CHANGELOG (« retour arrière : restauration ; les saisies faites depuis la mise à jour sont à reprendre »).

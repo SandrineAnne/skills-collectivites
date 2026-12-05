@@ -1,0 +1,99 @@
+---
+# Retour à la version précédente de {{TITRE}} — à lancer depuis Semaphore (ou ansible-playbook).
+# Remet en place, depuis la dernière sauvegarde « avant-maj » (ou celle donnée par la variable « sauvegarde ») :
+# les données, le compose.yaml, le vhost et la version notée, puis relance et attend que l'application réponde.
+# Rien n'est effacé : les données de la version abandonnée sont gardées dans data.abandonnee_<date>. Les saisies faites
+# depuis la mise à jour y sont encore : les signaler au référent, qui décide de les rapatrier (à la main).
+# Une migration de données sans étape de retour se défait ainsi : par la restauration de la sauvegarde.
+# Variables à donner au lancement : cible (hôte) ; moteur (podman par défaut, ou docker) ; sauvegarde (facultatif).
+- name: Revenir à la version précédente de {{TITRE}}
+  hosts: "{{ cible }}"
+  become: true
+  gather_facts: false
+  vars:
+    app_nom: "{{NOM}}"
+    app_dir: "/data/apps/{{NOM}}"
+    moteur: podman
+    commande_compose: "{{ 'docker compose' if moteur == 'docker' else 'podman compose' }}"
+    port_local: {{PORT}}
+    chemin_sante: "/sante"
+    sauvegarde: ""                       # vide : la dernière (sauvegardes/derniere-avant-maj.txt) ; sinon le chemin d'une archive
+  tasks:
+    - name: Le moteur de conteneurs est connu
+      ansible.builtin.assert:
+        that: moteur in ['podman', 'docker']
+        fail_msg: "La variable « moteur » doit valoir podman ou docker."
+
+    - name: Trouver la sauvegarde à remettre
+      ansible.builtin.shell: |
+        set -eu
+        cd "{{ app_dir }}"
+        s="{{ sauvegarde }}"
+        if [ -z "$s" ] && [ -f sauvegardes/derniere-avant-maj.txt ]; then s="$(cat sauvegardes/derniere-avant-maj.txt)"; fi
+        if [ -n "$s" ] && [ -f "$s" ]; then echo "$s"; else echo AUCUNE; fi
+      args:
+        executable: /bin/bash
+      register: choix
+      changed_when: false
+
+    - name: Arrêt s'il n'y a aucune sauvegarde avant-maj
+      ansible.builtin.assert:
+        that: choix.stdout != 'AUCUNE'
+        fail_msg: >-
+          Aucune sauvegarde avant-maj dans {{ app_dir }}/sauvegardes : rien n'a été touché. Revenir à la version précédente
+          en restaurant la sauvegarde de la supervision (procedure-installation.md, « Retour arrière »).
+
+    - name: Vérifier que l'archive se lit, avant de toucher à quoi que ce soit
+      ansible.builtin.command:
+        cmd: tar -tzf "{{ choix.stdout }}"
+        chdir: "{{ app_dir }}"
+      register: contenu
+      changed_when: false
+
+    - name: Arrêter l'application
+      ansible.builtin.command:
+        cmd: "{{ commande_compose }} stop"
+        chdir: "{{ app_dir }}"
+      changed_when: true
+
+    - name: Mettre de côté la version abandonnée, puis remettre données et fichiers de la sauvegarde
+      ansible.builtin.shell: |
+        set -eu
+        cd "{{ app_dir }}"
+        h=$(date +%Y%m%d-%H%M%S)
+        if [ -e data ]; then mv data "data.abandonnee_$h"; fi
+        for f in compose.yaml "{{ app_nom }}.conf" .version-en-service; do if [ -e "$f" ]; then cp -p "$f" "$f.abandonne_$h"; fi; done
+        tar -xzpf "{{ choix.stdout }}"
+        echo "Remis depuis {{ choix.stdout }} ; version abandonnée gardée dans data.abandonnee_$h"
+      args:
+        executable: /bin/bash
+      register: remise
+      changed_when: true
+
+    - name: Relancer la version précédente
+      ansible.builtin.command:
+        cmd: "{{ commande_compose }} up -d"
+        chdir: "{{ app_dir }}"
+      changed_when: true
+
+    - name: Attendre que l'application réponde
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ port_local }}{{ chemin_sante }}"
+        status_code: 200
+      register: sante
+      retries: 10
+      delay: 3
+      until: sante.status == 200
+
+    - name: Version remise en service
+      ansible.builtin.slurp:
+        src: "{{ app_dir }}/.version-en-service"
+      register: version_remise
+      failed_when: false
+
+    - name: Rappel
+      ansible.builtin.debug:
+        msg: >-
+          Retour arrière terminé : version {{ (version_remise.content | default('') | b64decode | trim) or 'précédente' }} en service.
+          {{ remise.stdout }}. Lancer playbook_check.yaml (version_attendue={{ (version_remise.content | default('') | b64decode | trim) or '…' }}),
+          prévenir le référent des saisies faites depuis la mise à jour, et noter le retour arrière dans docs/incidents.md.

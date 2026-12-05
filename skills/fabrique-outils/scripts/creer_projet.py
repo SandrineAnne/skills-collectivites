@@ -1,6 +1,6 @@
 """Crée le dossier d'un nouvel outil à partir des gabarits de la skill.
 
-Usage : python3 creer_projet.py <nom-court> --format A|B|C|D [--niveau partage|durable] [--titre "Nom affiché"]
+Usage : python3 creer_projet.py <nom-court> --format A|B|C|D [--niveau partage|durable] [--titre "Nom affiché"] [--assistant]
                                 [--dest .] [--port 8150] [--image nginx:1.27.3]
 
   nom-court   lettres minuscules, chiffres et tirets (ex. renommage-dsu) : sert de nom de dossier,
@@ -37,7 +37,7 @@ VERSION_DEPART = '0.1.0'
 NOMS_SPECIAUX = {'gitignore': '.gitignore', 'env.exemple': 'deploy/.env.exemple'}
 FICHIERS_PARTAGE = {'README.md', 'CHANGELOG.md', 'gitignore', 'reseau-autorise.txt', 'docs/partage.md', 'docs/accessibilite.md'}
 CIBLES_OPTIONS = {'rustine': ('rustine.md', 'docs/rustine.md'), 'ia': ('questions-ia.md', 'tests/ia/questions.md'),
-                  'degrade': ('mode-degrade.md', 'docs/mode-degrade.md')}
+                  'degrade': ('mode-degrade.md', 'docs/mode-degrade.md'), 'assistant': ('questions-assistant.md', 'tests/assistant/questions.md')}
 LIGNE_CLASSE = 'Classe : À COMPLÉTER (1 essentiel, 2 important, 3 confort ; fixée par la cellule opérationnelle)'
 SPEC_COURTE = """> À COMPLÉTER : cinq lignes suffisent. Supprimer cette ligne ensuite.
 
@@ -92,6 +92,7 @@ def lire_options(argv: list[str]) -> argparse.Namespace:
                            help='durable (outil à installer, défaut) ou partage (un fichier HTML pour des collègues, format A)')
     analyseur.add_argument('--rustine', action='store_true', help='l\'outil contourne un logiciel, une trame ou un processus : ajoute la fiche rustine')
     analyseur.add_argument('--ia', action='store_true', help='l\'outil utilise une IA à l\'usage : ajoute les questions-tests')
+    analyseur.add_argument('--assistant', action='store_true', help='l\'outil aura l\'assistant « Une question ? » : ajoute ses questions d\'essai')
     analyseur.add_argument('--briques', action='store_true', help='copie les briques communes (traçabilité, reconnaître une trame) dans src/briques/')
     analyseur.add_argument('--classe', type=int, choices=(1, 2, 3), help='ce que coûte une panne : 1 essentiel (chaque jour, ou remplace un logiciel), '
                            '2 important, 3 confort ; la classe 1 ajoute la page du mode dégradé')
@@ -145,10 +146,11 @@ def poser_gabarits(dest: pathlib.Path, valeurs: dict[str, str]) -> None:
         ecrire(dest / cible_du_gabarit(relatif, valeurs['NOM']), texte)
 
 
-def poser_options(dest: pathlib.Path, valeurs: dict[str, str], rustine: bool, ia: bool, briques: bool, classe: int | None = None) -> list[str]:
-    """Fiche rustine, questions-tests d'IA et briques communes : seulement quand l'outil en a besoin. Rien n'est écrasé."""
+def poser_options(dest: pathlib.Path, valeurs: dict[str, str], rustine: bool, ia: bool, briques: bool, classe: int | None = None,
+                  assistant: bool = False) -> list[str]:
+    """Fiche rustine, questions-tests (IA, assistant) et briques communes : seulement quand l'outil en a besoin. Rien n'est écrasé."""
     poses = []
-    for cle, voulu in (('rustine', rustine), ('ia', ia), ('degrade', classe == 1)):
+    for cle, voulu in (('rustine', rustine), ('ia', ia), ('degrade', classe == 1), ('assistant', assistant)):
         source, cible = CIBLES_OPTIONS[cle]
         if voulu and not (dest / cible).exists():
             texte = (OPTIONS / source).read_text(encoding='utf-8')
@@ -190,7 +192,7 @@ def main(argv: list[str]) -> int:
     ecrire(dest / 'tests' / 'LISEZMOI.md', AIDE_TESTS)
     (dest / 'build').mkdir(exist_ok=True)
     shutil.copy2(RACINE_SKILL / 'scripts' / 'fabriquer.py', dest / 'build' / 'fabriquer.py')
-    poses = poser_options(dest, valeurs, options.rustine, options.ia, options.briques, options.classe)
+    poses = poser_options(dest, valeurs, options.rustine, options.ia, options.briques, options.classe, options.assistant)
     if poses:
         print('Ajouts selon le besoin : ' + ', '.join(poses))
     print(f'Projet créé : {dest} (niveau {valeurs["NIVEAU"]})\n\n{PROCHAINES_ETAPES_PARTAGE if partage else PROCHAINES_ETAPES}')

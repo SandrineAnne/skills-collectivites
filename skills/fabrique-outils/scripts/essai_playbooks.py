@@ -6,6 +6,8 @@ Crée un projet de format B dans un dossier temporaire, remplace Podman et Docke
 ce qu'on lui demande, sert une fausse adresse de santé sur 127.0.0.1, puis joue les deux playbooks sur la machine
 locale. Vérifie qu'ils réussissent avec Podman et avec Docker, et qu'ils échouent quand ils le doivent
 (image « latest », redémarrage automatique absent, .env trop ouvert, mauvaise version, moteur inconnu).
+Vérifie aussi la sauvegarde avant mise à jour (données et fichiers, application arrêtée, 5 gardées), le propriétaire
+du dossier des données, et le retour arrière (playbook_retour.yaml) qui remet les données sans rien effacer.
 Cet essai ne remplace pas le premier déploiement sur le serveur de test : il évite d'y découvrir une faute de syntaxe.
 Code de sortie 0 si tout est bon.
 """
@@ -13,6 +15,7 @@ from __future__ import annotations
 
 import contextlib
 import http.server
+import tarfile
 import os
 import pathlib
 import shutil
@@ -100,7 +103,7 @@ def preparer(tmp: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path, dict[str, s
 
 def jouer(playbook: pathlib.Path, appli: pathlib.Path, port: int, env: dict[str, str], *variables: str) -> subprocess.CompletedProcess:
     commande = ['ansible-playbook', '-i', 'localhost,', '-c', 'local', '-e', 'cible=localhost', '-e', 'ansible_become=false',
-                '-e', f'app_dir={appli}', '-e', f'port_local={port}']
+                '-e', f'app_dir={appli}', '-e', f'port_local={port}', '-e', f'uid_conteneur={os.getuid()}']
     for variable in variables:
         commande += ['-e', variable]
     return subprocess.run([*commande, str(playbook)], capture_output=True, text=True, env=env, check=False)
@@ -131,6 +134,8 @@ def essais(deploy: pathlib.Path, appli: pathlib.Path, port: int, env: dict[str, 
     essais_sante(controle, appli, port, env)
     essais_etiquette(deploiement, appli, port, env)
     essais_nginx(deploiement, appli, port, env)
+    essais_sauvegarde(deploiement, appli, port, env)
+    essais_retour(deploy / 'playbook_retour.yaml', deploiement, appli, port, env)
 
 
 def vider(env: dict[str, str], *cles: str) -> None:
@@ -196,6 +201,76 @@ def essais_nginx(deploiement: pathlib.Path, appli: pathlib.Path, port: int, env:
     r = jouer(deploiement, appli, port, {**env, 'FAUX_NGINX_RC': '1'}, *options)
     verifier(r.returncode != 0 and 'PAS été rechargé' in r.stdout and '-s reload' not in lignes(env, 'FAUX_NGINX'),
              'configuration nginx refusée : le playbook s\'arrête sans recharger, et le dit', f'appels à nginx : {lignes(env, "FAUX_NGINX")}\n{r.stdout}')
+
+
+def archives(appli: pathlib.Path) -> list[pathlib.Path]:
+    return sorted((appli / 'sauvegardes').glob('avant-maj_*.tar.gz'))
+
+
+def deployer_depuis(deploiement: pathlib.Path, appli: pathlib.Path, port: int, env: dict[str, str], ancienne: str) -> subprocess.CompletedProcess:
+    """Simule une version précédente en service, puis déploie la nouvelle."""
+    (appli / '.version-en-service').write_text(ancienne + '\n', encoding='utf-8')
+    vider(env, 'FAUX_JOURNAL')
+    return jouer(deploiement, appli, port, env)
+
+
+def essais_sauvegarde(deploiement: pathlib.Path, appli: pathlib.Path, port: int, env: dict[str, str]) -> None:
+    print('\n— Sauvegarde avant mise à jour')
+    (appli / 'data').mkdir(exist_ok=True)
+    (appli / 'data' / 'saisies.txt').write_text('saisies de la version 0.0.9\n', encoding='utf-8')
+    r = deployer_depuis(deploiement, appli, port, env, '0.0.9')
+    faites = archives(appli)
+    contenu = []
+    if faites:
+        with tarfile.open(faites[-1]) as archive:
+            contenu = archive.getnames()
+    journal = lignes(env, 'FAUX_JOURNAL')
+    verifier(r.returncode == 0 and len(faites) == 1 and faites[-1].name.endswith('_v0.0.9.tar.gz')
+             and {'data/saisies.txt', 'compose.yaml', '.version-en-service'} <= set(contenu),
+             'avant la mise à jour : données, compose.yaml et version en service copiés dans une archive datée', f'{faites} {contenu}\n{r.stdout}')
+    arret = next((i for i, ligne in enumerate(journal) if ligne.endswith('compose stop')), None)
+    relance = next((i for i, ligne in enumerate(journal) if ligne.endswith('compose up -d')), None)
+    verifier(arret is not None and relance is not None and arret < relance, 'l\'application est arrêtée pendant la copie, puis relancée', str(journal))
+    verifier(oct(faites[-1].stat().st_mode & 0o777) == '0o600' and oct((appli / 'sauvegardes').stat().st_mode & 0o777) == '0o700',
+             'archive en 600 et dossier des sauvegardes en 700 (les données peuvent être personnelles)')
+    verifier((appli / '.version-en-service').read_text(encoding='utf-8').strip() == '0.1.0', 'la nouvelle version est notée en service après la réponse de santé')
+    r = jouer(deploiement, appli, port, env)
+    verifier(r.returncode == 0 and len(archives(appli)) == 1, 'rejouer la même version ne remplace pas la sauvegarde de la version précédente', r.stdout)
+    for n in range(6):
+        deployer_depuis(deploiement, appli, port, env, f'0.0.{n}')
+    verifier(len(archives(appli)) == 5, f'seules les 5 dernières sauvegardes sont gardées ({len(archives(appli))} trouvées)')
+    if os.geteuid() == 0:
+        r = jouer(deploiement, appli, port, env, 'uid_conteneur=10001')
+        verifier(r.returncode == 0 and (appli / 'data').stat().st_uid == 10001, 'le dossier des données appartient à l\'utilisateur du conteneur (10001), pas à root', r.stdout)
+    else:
+        print('  · propriétaire 10001 du dossier des données : vérifiable seulement en administrateur (non fait)')
+
+
+def essais_retour(retour: pathlib.Path, deploiement: pathlib.Path, appli: pathlib.Path, port: int, env: dict[str, str]) -> None:
+    print('\n— Retour arrière (playbook_retour.yaml)')
+    (appli / 'data' / 'saisies.txt').write_text('saisies de la version 0.0.8\n', encoding='utf-8')
+    deployer_depuis(deploiement, appli, port, env, '0.0.8')
+    (appli / 'data' / 'saisies.txt').write_text('saisie faite après la mise à jour\n', encoding='utf-8')
+    vider(env, 'FAUX_JOURNAL')
+    r = jouer(retour, appli, port, env)
+    gardees = sorted(appli.glob('data.abandonnee_*'))
+    verifier(r.returncode == 0 and (appli / 'data' / 'saisies.txt').read_text(encoding='utf-8').startswith('saisies de la version 0.0.8')
+             and (appli / '.version-en-service').read_text(encoding='utf-8').strip() == '0.0.8',
+             'les données et la version d\'avant la mise à jour sont remises', r.stdout)
+    verifier(bool(gardees) and (gardees[-1] / 'saisies.txt').read_text(encoding='utf-8').startswith('saisie faite après'),
+             'rien n\'est effacé : les données de la version abandonnée sont gardées à côté')
+    verifier([ligne.split(' ', 1)[1] for ligne in lignes(env, 'FAUX_JOURNAL')] == ['compose stop', 'compose up -d'] and 'playbook_check' in r.stdout,
+             'application arrêtée, relancée, et rappel du contrôle à faire', str(lignes(env, 'FAUX_JOURNAL')))
+    (appli / 'sauvegardes' / 'abimee.tar.gz').write_bytes(b'pas une archive')
+    avant = (appli / 'data' / 'saisies.txt').read_text(encoding='utf-8')
+    r = jouer(retour, appli, port, env, f'sauvegarde={appli / "sauvegardes" / "abimee.tar.gz"}')
+    verifier(r.returncode != 0 and (appli / 'data' / 'saisies.txt').read_text(encoding='utf-8') == avant,
+             'une archive abîmée arrête le retour arrière avant de toucher aux données', r.stdout)
+    with tempfile.TemporaryDirectory() as dossier:
+        vide = pathlib.Path(dossier)
+        r = jouer(retour, vide, port, env)
+        verifier(r.returncode != 0 and 'Aucune sauvegarde avant-maj' in r.stdout and not any(vide.iterdir()),
+                 'sans sauvegarde avant-maj : arrêt clair, rien n\'est touché', r.stdout)
 
 
 def main() -> int:

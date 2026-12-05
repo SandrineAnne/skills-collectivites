@@ -56,6 +56,25 @@ Le contrôle ne doit jamais empêcher un agent de fabriquer ni d'utiliser son ou
 
 Dans tous les cas, `dist/dossier-transmission.md` est écrit : un résumé d'une page et un statut (brouillon, à retravailler, installable avec réserves, prêt à installer) que l'agent peut envoyer à la cellule quand il veut.
 
+## Éviter les régressions
+
+Une régression, c'est ce qui marchait et ne marche plus après une évolution. Les causes connues, et la parade de la fabrique :
+
+| Cause | Parade | Vérifié par |
+|---|---|---|
+| Fichier réécrit en entier « pour faire propre » : une fonction, un cas limite ou une correction disparaît | **Modifier, jamais réécrire** : Claude ne change que ce que l'évolution demande | Inventaire `build/inventaire.json` (fonctions, éléments d'écran, règles, tests, réponses du support, questions de l'assistant) comparé à la version précédente : une disparition non annoncée au CHANGELOG est refusée ; plus d'un cinquième des fonctions disparues d'un coup : « réécriture probable » |
+| Un résultat change sans que personne l'ait voulu | Jeu de référence `tests/reference/` : entrées fictives et sortie attendue, comparées par un test | Une sortie attendue modifiée sans mention au CHANGELOG est refusée |
+| Test supprimé ou affaibli pour « faire passer » | Un test ne disparaît qu'annoncé | Inventaire : un test disparu non annoncé est refusé |
+| Changement d'année, 29 février, fin de mois, changement d'heure | Tests aux bornes, dates jamais écrites en dur | Outil qui calcule avec des dates sans ces tests : refusé ; année écrite en dur : alerte (`nodate : raison` si voulu) |
+| Barème, taux, plafond périmés au 1er janvier | Chaque valeur porte « valable jusqu'au : AAAA-MM-JJ » ; l'outil affiche un bandeau une fois périmée (`parametres` du module) | Barème périmé : refusé ; à moins de 60 jours : alerte ; revue des outils |
+| Mise à jour qui abîme les données | Format B : sauvegarde des données avant chaque mise à jour ; migration avec étape de retour, ou retour par restauration, dit au CHANGELOG | `essai_playbooks.py` : sauvegarde, `playbook_retour.yaml` qui remet les données sans rien effacer |
+| Ça marche dans un navigateur, pas dans un autre | Navigateurs cibles écrits dans la SPEC | `test_prise_en_main.py --navigateurs` ; un navigateur absent est « non testé », jamais réussi |
+| Effet de bord : l'outil grossit ou ralentit | — | Taille du code ou durée des tests : +50 % depuis la version précédente : alerte |
+| Le module de tutoriel ou le contrôle vieillit | Remise à niveau régulière | Revue des outils (`veille_outils.py`) ; `remettre_a_niveau.py --module-prise-en-main` |
+| La skill elle-même change, ou le modèle Claude | Cas d'essai de la skill rejoués | `fiche_essais_claude.py` (skill d'entretien), à chaque changement de skill et à chaque nouveau modèle |
+
+Messages d'erreur : chaque message montré à l'agent porte un code stable `E-ZONE-NN` (par exemple `E-IMPORT-01`), expliqué dans l'assistant de l'outil et dans la fiche du support. Le contrôle vérifie que chaque code du code a sa réponse dans `docs/support.md`.
+
 ## Ce que `fabriquer.py` refuse, signale, ou laisse au jugement
 
 | Refusé (pas de paquet) | Signalé (alerte) | Laissé au jugement |
@@ -66,8 +85,9 @@ Dans tous les cas, `dist/dossier-transmission.md` est écrit : un résumé d'une
 | `except:` sans type | Empreintes de dépendances absentes | Ergonomie |
 | Dépendance ou image non figée ; secret ; appel réseau non déclaré | Conteneur en root, durcissement absent sans exception notée | |
 | Faille connue (`pip-audit`, `npm audit`, `trivy`), défaut `bandit` de gravité moyenne ou haute, erreur `ruff` | Essai de restauration absent ou ancien ; composant en fin de support dans 6 mois | |
+| Disparition non annoncée (test, règle, réponse du support, question de l'assistant) ; sortie de référence changée en silence ; dates sans tests aux bornes ; barème périmé ; message d'erreur codé sans réponse du support | Année écrite en dur ; barème sans date ou proche de sa fin ; +50 % de taille ou de durée des tests ; module de tutoriel ancien ; pas de jeu de référence | |
 
-Un motif refusé mais justifié se marque sur la ligne : `nosec : raison` (code) ou `nosecret : raison` (exemple fictif de secret). La raison est obligatoire : sans elle, le marqueur ne compte pas. Chaque exemption est recopiée dans `dist/bilan-fabrication.md` et comptée dans la fiche du registre : la cellule les relit une à une. Ne jamais poser une exemption pour faire passer le contrôle ; corriger d'abord.
+Un motif refusé mais justifié se marque sur la ligne : `nosec : raison` (code), `nosecret : raison` (exemple fictif de secret) ou `nodate : raison` (année voulue, fixée par un texte). La raison est obligatoire : sans elle, le marqueur ne compte pas. Chaque exemption est recopiée dans `dist/bilan-fabrication.md` et comptée dans la fiche du registre : la cellule les relit une à une. Ne jamais poser une exemption pour faire passer le contrôle ; corriger d'abord.
 
 ## Options utiles de `fabriquer.py`
 

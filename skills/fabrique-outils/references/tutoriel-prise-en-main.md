@@ -7,18 +7,21 @@ assets/prise-en-main/prise-en-main.js    le module (aucune dépendance, aucun ap
 assets/prise-en-main/prise-en-main.css   styles : charte graphique, mode sombre, téléphone, impression
 assets/prise-en-main/exemple.html        page fictive qui montre l'intégration complète
 scripts/integrer_prise_en_main.py        intègre le module dans un fichier HTML unique (format A)
-scripts/test_prise_en_main.py            test navigateur (Playwright), grand écran et téléphone
+scripts/test_prise_en_main.py            test navigateur (Playwright), grand écran et téléphone, navigateurs cibles
+assets/prise-en-main/exemple-questions.md questions d'essai de l'assistant de l'exemple
 ```
 
 ## Ce que voit l'utilisateur
 
-1. **À la première ouverture :** une fenêtre d'accueil (à quoi sert l'outil, jusqu'à trois idées clés) avec « Faire la visite guidée », « Lire le guide complet », « Plus tard » et « Ne plus proposer au démarrage ».
+1. **À la toute première utilisation seulement :** une fenêtre d'accueil (à quoi sert l'outil, jusqu'à trois idées clés) avec « Faire la visite guidée », « Lire le guide complet » et « Fermer ». Elle est notée « vue » dès qu'elle s'affiche : quoi que fasse l'agent, elle ne s'ouvre plus jamais seule. Si le navigateur ne peut rien retenir (stratégie de poste, navigation privée stricte), elle ne s'ouvre jamais seule, plutôt que de revenir à chaque lancement.
 2. **La visite :** l'écran s'assombrit, l'élément visé est éclairé, une bulle l'explique en une ou deux phrases. Suivant, Précédent, flèches du clavier, Échap pour quitter.
 3. **Le bouton permanent « ? Prise en main »** rouvre l'aide à tout moment.
 4. **Le guide complet**, en chapitres, imprimable en A4 portrait ; un dernier chapitre « À propos » est ajouté automatiquement (version, référent et suppléant, confidentialité, lien vers la page du wiki).
 5. **Après une mise à jour :** un encadré « Nouveautés de la version x.y », affiché une seule fois.
 
-La mémorisation porte la version majeure : après un changement d'usage (x.0.0), l'accueil se représente.
+3 bis. **L'assistant « 💬 Une question ? »** (facultatif, voir plus bas) répond avec les mots de l'agent, en bas à droite de l'écran.
+
+Après un changement d'usage, même majeur (x.0.0), l'accueil ne revient pas : l'encadré « Nouveautés » suffit, une fois. Pour une refonte complète, le dire dans cet encadré et proposer la visite depuis lui.
 
 ## Intégrer en quatre gestes
 
@@ -44,6 +47,8 @@ PriseEnMain.init({
   surFin: () => ouvrir('lot'),           // remise en état après la visite (facultatif)
   guide: [{ titre: 'L’essentiel', intro: '…', html: '…' }],   // essentiel, pas à pas, vocabulaire, FAQ, règles d'or
   nouveautes: { '1.1': '<ul><li>…</li></ul>' },               // clé = version x.y
+  accueilAuto: true,                     // false : l'accueil ne s'ouvre jamais seul (outil de démonstration, kiosque)
+  assistant: { … },                      // facultatif : voir references/assistant-local.md
 });
 ```
 
@@ -57,7 +62,11 @@ PriseEnMain.init({
 - Ne pas réutiliser l'identifiant global `PriseEnMain` ni les classes `pem-` dans l'application.
 - La configuration est écrite par le développeur, jamais par un utilisateur : le module échappe les textes simples et n'accepte dans `lienDoc` et `signalement` que `http(s)://` ou un chemin relatif ; le champ `confidentialite` et les `texte` / `html` des étapes sont du HTML de confiance (jamais de donnée importée).
 
+## Assistant « Une question ? »
+
+À ajouter quand l'outil sert à plusieurs personnes et que les mêmes questions reviennent (critères, écriture des réponses, essais : `references/assistant-local.md`). Il cherche dans les questions écrites pour lui, les messages d'erreur, le guide (chaque question repliable et chaque intertitre) et la visite : un guide bien écrit le rend utile dès le premier jour. L'outil peut ouvrir l'explication d'un message : `PriseEnMain.assistant.expliquer('E-DEPOT-01')`.
+
 ## Contrôles avant livraison
 
-- `python3 scripts/test_prise_en_main.py <page.html | URL>` : cibles présentes, accueil à la première ouverture seulement, visite complète sans bulle tronquée ni recouvrement (1440 px et 390 px), Échap, bouton de relance, chapitres du guide, absence à l'impression, nouveautés une seule fois, aucune requête vers l’extérieur (le test bloque et signale toute requête hors des hôtes passés avec `--reseau-autorise`), zéro erreur JavaScript.
+- `python3 scripts/test_prise_en_main.py <page.html | URL> --navigateurs <ceux de la SPEC> --questions tests/assistant/questions.md` : cibles présentes, accueil à la première ouverture seulement (et jamais seul si le navigateur ne retient rien), assistant (clavier, aveu d'ignorance, « Montre-moi », questions d'essai), visite complète sans bulle tronquée ni recouvrement (1440 px et 390 px), Échap, bouton de relance, chapitres du guide, absence à l'impression, nouveautés une seule fois, aucune requête vers l’extérieur (le test bloque et signale toute requête hors des hôtes passés avec `--reseau-autorise`), zéro erreur JavaScript.
 - À l'œil : deux ou trois étapes en capture d'écran, le mode sombre, l'impression du guide.

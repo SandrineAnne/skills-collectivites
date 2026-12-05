@@ -2,10 +2,15 @@
 
 Usage : python3 remettre_a_niveau.py <copie_de_l_outil> --copie --format A|B|C|D [--niveau partage|durable]
                                      [--titre "Nom affiché"] [--version 1.0.0] [--fabrique CHEMIN] [--mettre-a-jour-fabriquer]
+                                     [--module-prise-en-main] [--assistant]
 
   --copie     obligatoire : confirme que l'on travaille sur une copie, jamais sur l'original en service
   --version   version à documenter si l'outil n'a pas de fichier VERSION (par défaut 1.0.0 : l'outil est déjà en service)
   --fabrique  chemin de la skill fabrique-outils (par défaut : cherchée à côté de cette skill)
+  --module-prise-en-main  remplace le module de tutoriel de l'outil (fichiers prise-en-main.js et .css, ou blocs intégrés
+              dans une page HTML unique) par celui de la fabrique : accueil à la première utilisation seulement, assistant
+              « Une question ? » disponible. L'ancien est gardé à côté (.ancien). La configuration de l'outil ne change pas.
+  --assistant ajoute les questions d'essai de l'assistant (tests/assistant/questions.md)
 
 Règles : un fichier présent est conservé tel quel ; un README existant reçoit seulement les lignes « Version »,
 « Format » et « Niveau » qui lui manquent, en tête ; .gitignore reçoit « .env » s'il manque ; si le code n'est pas
@@ -157,7 +162,8 @@ def poser_spec_et_version(remise: Remise, creer_projet) -> None:
     spec = re.sub(r'(?m)^(#\s*SPEC.*?\bv)\d+\.\d+', lambda m: m.group(1) + '.'.join(version.split('.')[:2]), spec, count=1)
     remise.creer('SPEC.md', NOTE_SPEC + spec)
     remise.creer('VERSION', version + '\n')
-    if not (remise.racine / 'tests').exists():
+    tests = remise.racine / 'tests'
+    if not any(f.is_file() and 'reference' not in f.relative_to(tests).parts for f in tests.rglob('*')):   # le gabarit du jeu de référence ne compte pas
         remise.creer('tests/LISEZMOI.md', AIDE_TESTS)
 
 
@@ -193,6 +199,52 @@ def declarer_code(remise: Remise) -> None:
         remise.remarques.append(f'Code laissé en place et déclaré dans build/controles.json : {", ".join(racines_code)}')
 
 
+RE_BLOC_MODULE = r'(?is)(<{balise}\b[^>]*data-module="prise-en-main"[^>]*>)(.*?)(</{balise}\s*>)'
+DOSSIERS_SANS_MODULE = {'.git', 'node_modules', 'dist', '__pycache__', 'build', 'data', 'sauvegardes'}
+
+
+def remplacer_fichier_module(remise: Remise, cible: pathlib.Path, neuf: str) -> None:
+    relatif = cible.relative_to(remise.racine).as_posix()
+    if cible.read_text(encoding='utf-8') == neuf:
+        remise.conserves.append(f'{relatif} (module déjà à jour)')
+        return
+    shutil.copy2(cible, cible.with_name(cible.name + '.ancien'))
+    cible.write_text(neuf, encoding='utf-8')
+    remise.completes.append(f'{relatif} (module de tutoriel remplacé ; l\'ancien est gardé en {cible.name}.ancien)')
+
+
+def remplacer_blocs_module(remise: Remise, page: pathlib.Path, js: str, css: str) -> bool:
+    texte = page.read_text(encoding='utf-8')
+    neuf = re.sub(RE_BLOC_MODULE.format(balise='script'), lambda m: m.group(1) + '\n' + js + '\n' + m.group(3), texte)
+    neuf = re.sub(RE_BLOC_MODULE.format(balise='style'), lambda m: m.group(1) + '\n' + css + '\n' + m.group(3), neuf)
+    if neuf == texte:
+        return 'data-module="prise-en-main"' in texte
+    shutil.copy2(page, page.with_name(page.name + '.ancien'))
+    page.write_text(neuf, encoding='utf-8')
+    remise.completes.append(f'{page.relative_to(remise.racine).as_posix()} (module intégré remplacé ; l\'ancienne page est gardée en {page.name}.ancien)')
+    return True
+
+
+def mettre_a_jour_module(remise: Remise, fabrique: pathlib.Path) -> None:
+    """Le module de tutoriel de l'outil, séparé ou intégré dans une page unique, remplacé par celui de la fabrique."""
+    source = fabrique / 'assets' / 'prise-en-main'
+    js, css = (source / 'prise-en-main.js').read_text(encoding='utf-8'), (source / 'prise-en-main.css').read_text(encoding='utf-8')
+    trouve = False
+    for p in sorted(remise.racine.rglob('*')):
+        if not p.is_file() or DOSSIERS_SANS_MODULE & set(p.relative_to(remise.racine).parts):
+            continue
+        if p.name in ('prise-en-main.js', 'prise-en-main.css'):
+            remplacer_fichier_module(remise, p, js if p.suffix == '.js' else css)
+            trouve = True
+        elif p.suffix.lower() in ('.html', '.htm'):
+            trouve = remplacer_blocs_module(remise, p, js, css) or trouve
+    if not trouve:
+        remise.remarques.append('module de tutoriel introuvable dans l\'outil : rien remplacé (voir references/tutoriel-prise-en-main.md de la fabrique pour l\'intégrer)')
+    else:
+        remise.remarques.append('Module remplacé : rejouer test_prise_en_main.py sur l\'outil, et noter le changement au CHANGELOG '
+                                '(« l\'accueil ne s\'ouvre plus qu\'à la première utilisation »)')
+
+
 def lire_options(argv: list[str]) -> argparse.Namespace:
     analyseur = argparse.ArgumentParser(prog='remettre_a_niveau.py', description='Ajoute le dossier manquant à la copie d\'un outil existant.')
     analyseur.add_argument('dossier', help='copie de travail de l\'outil')
@@ -207,6 +259,8 @@ def lire_options(argv: list[str]) -> argparse.Namespace:
     analyseur.add_argument('--version', default='1.0.0', help='version à documenter si l\'outil n\'a pas de fichier VERSION')
     analyseur.add_argument('--fabrique', help='chemin de la skill fabrique-outils')
     analyseur.add_argument('--mettre-a-jour-fabriquer', action='store_true', help='remplace un build/fabriquer.py différent (l\'ancien est gardé)')
+    analyseur.add_argument('--module-prise-en-main', action='store_true', help='remplace le module de tutoriel par celui de la fabrique (l\'ancien est gardé)')
+    analyseur.add_argument('--assistant', action='store_true', help='ajoute les questions d\'essai de l\'assistant « Une question ? »')
     analyseur.add_argument('--date', type=datetime.date.fromisoformat, default=None, metavar='AAAA-MM-JJ')
     return analyseur.parse_args(argv)
 
@@ -245,8 +299,10 @@ def main(argv: list[str]) -> int:
     remise = Remise(racine, valeurs)
     poser_gabarits(remise, creer_projet)
     poser_spec_et_version(remise, creer_projet)
-    remise.crees += creer_projet.poser_options(racine, valeurs, options.rustine, options.ia, options.briques, options.classe)
+    remise.crees += creer_projet.poser_options(racine, valeurs, options.rustine, options.ia, options.briques, options.classe, options.assistant)
     poser_controle(remise, fabrique, options.mettre_a_jour_fabriquer)
+    if options.module_prise_en_main:
+        mettre_a_jour_module(remise, fabrique)
     afficher(remise)
     return 0
 

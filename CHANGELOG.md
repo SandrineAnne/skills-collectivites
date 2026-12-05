@@ -1,5 +1,29 @@
 # Journal des versions
 
+## 0.3.0 — aide intégrée, assistant du support, zéro régression
+
+Comprend la 0.2.0 (accessibilité pour tout outil), qui n’avait pas encore été publiée ici. **Les outils déjà fabriqués recevront de nouvelles demandes au prochain contrôle** : fiche du support, tests aux dates limites, questions d’essai si l’assistant est activé.
+
+**Tutoriel et assistant des agents (module de prise en main 1.3.0)**
+- La fenêtre d’accueil ne s’ouvre seule **qu’à la toute première utilisation** ; ensuite l’aide reste disponible par le bouton « ? Prise en main ». Si le navigateur ne peut rien retenir, rien ne s’ouvre seul (au lieu de revenir à chaque lancement).
+- **Assistant « 💬 Une question ? »**, quand c’est adapté : 100 % local, sans IA, il répond avec les mots de l’agent (accents, pluriels, fautes de frappe et synonymes tolérés) à partir des questions écrites pour lui, du guide, de la visite et des messages d’erreur ; « Montre-moi » éclaire l’élément sur l’écran ; il dit « je n’ai pas trouvé » plutôt que d’inventer ; la question n’est ni enregistrée ni envoyée. Guide d’écriture : `references/assistant-local.md` ; `creer_projet.py --assistant`.
+- Bandeau quand un barème de l’outil est périmé (`parametres.valablesJusquAu`).
+
+**Assistant du support pour la DSI (skill d’entretien)**
+- Chaque outil durable a une **fiche du support** (`docs/support.md`) : symptôme, causes, quoi vérifier, quoi faire, réponse à donner à l’agent, à qui transmettre. Le contrôle exige une réponse pour chaque message d’erreur codé et la rassemble dans `build/support.json`.
+- **`assembler_support.py`** en fait une page 100 % locale pour le support : recherche par symptôme ou par code d’erreur, filtrée sur la version de l’agent, fiche de chaque outil, questions sans réponse à exporter. Relancé après chaque version, il dit ce qui a changé ; `--articles` exporte les réponses en CSV pour l’outil de tickets.
+
+**Zéro régression (contrôle `fabriquer.py` 1.4)**
+- Règle « **modifier, jamais réécrire** » dans les deux skills.
+- Inventaire de chaque version livrée (`build/inventaire.json`) : un test, une règle, une réponse du support ou une question de l’assistant qui disparaît sans être annoncé au CHANGELOG est refusé ; « réécriture probable » si plus d’un cinquième des fonctions disparaît d’un coup.
+- Jeu de référence (`tests/reference/`) : une sortie attendue modifiée en silence est refusée.
+- Dates : tests exigés au 31/12 → 01/01, au 29 février, en fin de mois (et au changement d’heure si l’outil compte les heures) ; année écrite en dur signalée (`nodate : raison` si voulue) ; barème périmé refusé, alerte 60 jours avant.
+- Taille du code ou durée des tests en hausse de plus de 50 % : alerte.
+- Playbooks : **sauvegarde des données avant chaque mise à jour** (application arrêtée, 5 gardées), dossier des données à l’utilisateur du conteneur (ticket n° 4), **`playbook_retour.yaml`** qui remet les données sans rien effacer.
+- Navigateurs cibles déclarés dans la SPEC et essayés : `test_prise_en_main.py --navigateurs` ; un navigateur absent est « non testé », jamais réussi. L’intégration continue essaie Chromium, Firefox et WebKit, et joue les playbooks à blanc.
+- **Revue des outils** : barème périmé, module de tutoriel ancien, fiche du support ou inventaire manquant, assistant du support en retard ; `remettre_a_niveau.py --module-prise-en-main` met le module à jour.
+- **`fiche_essais_claude.py`** : fiche pour rejouer à la main les cas d’essai des skills à chaque changement et à chaque nouveau modèle Claude ; six cas ajoutés.
+
 ## 0.2.0 — accessibilité pour tout outil
 
 **Les outils déjà fabriqués seront refusés au prochain contrôle tant qu’ils n’ont pas été mis à niveau** (mention, fiche, défauts relevés).

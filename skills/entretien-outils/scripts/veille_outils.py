@@ -1,11 +1,14 @@
 """Revue de tous les outils d'un dossier : ce qui est à traiter maintenant, à planifier, ou en ordre.
 
 Usage : python3 veille_outils.py <dossier contenant les outils> [--chercher MOT] [--controler] [--date AAAA-MM-JJ]
-                                [--sortie revue.md]
+                                [--sortie revue.md] [--base-support assistant-support.html]
 
 Un outil = un sous-dossier (jusqu'à deux niveaux) qui contient README.md et VERSION. Pour chacun, lit son dossier :
 docs/composants.md (fin de support), docs/incidents.md (incidents ouverts), docs/derogations.md (revue dépassée),
-docs/fiche-dsi.md (essai de restauration, format B), README (référent).
+docs/fiche-dsi.md (essai de restauration, format B), README (référent), barèmes et paramètres datés (« valable jusqu'au »),
+fiche du support et inventaire de non-régression (outils durables), version du module de tutoriel et d'assistant.
+  --base-support  page de l'assistant du support : signale les outils absents ou dont la version a changé depuis
+                  (relancer alors assembler_support.py)
   --chercher MOT  liste les outils dont les composants, dépendances ou images mentionnent MOT (après une faille annoncée)
   --controler     lance aussi le contrôle complet de chaque outil (sans paquet), avec le contrôle de la skill de fabrication
                   quand on la trouve : un outil accepté par un ancien contrôle peut être refusé par le nouveau
@@ -18,6 +21,7 @@ import argparse
 import contextlib
 import dataclasses
 import datetime
+import json
 import os
 import pathlib
 import re
@@ -139,6 +143,62 @@ def examiner_editeur(etat: Etat, aujourdhui: datetime.date) -> None:
             etat.planifier.append('questions-tests de la fonction d\'IA à rejouer (plus d\'un an, ou jamais)')
 
 
+RE_VALABLE = re.compile(r'''(?i)valables?\s+jusqu['’]?\s*(?:au|à)\s*:?\s*\**\s*(\d{4}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4})'''
+                        r'''|valables?_?jusqu_?au["']?\s*[:=]\s*["'](\d{4}-\d{2}-\d{2})''')
+RE_VERSION_MODULE = re.compile(r"const MODULE = '(\d+)\.(\d+)\.(\d+)'")
+RE_BASE_SUPPORT = re.compile(r'(?s)<script type="application/json" id="base-support">(.*?)</script>')
+EXT_LUES = {'.md', '.py', '.js', '.mjs', '.html', '.htm', '.json', '.yaml', '.yml', '.csv', '.txt', '.toml', '.ini'}
+DOSSIERS_NON_LUS = {'.git', 'node_modules', 'dist', '__pycache__', 'data', '.venv', 'venv', 'sauvegardes'}
+
+
+def fichiers_lus(chemin: pathlib.Path) -> list[pathlib.Path]:
+    return [p for p in chemin.rglob('*') if p.is_file() and p.suffix.lower() in EXT_LUES and p.stat().st_size < 5_000_000
+            and not DOSSIERS_NON_LUS & set(p.relative_to(chemin).parts)]
+
+
+def examiner_dates_et_module(etat: Etat, aujourdhui: datetime.date) -> None:
+    """Barèmes périmés ou sur le point de l'être ; module de tutoriel trop ancien (accueil à chaque lancement, pas d'assistant)."""
+    ancien = None
+    for p in fichiers_lus(etat.chemin):
+        texte = lire(p)
+        for m in RE_VALABLE.finditer(texte):
+            jour = lire_date(m.group(1) or m.group(2))
+            if jour and jour < aujourdhui:
+                etat.maintenant.append(f'barème ou paramètre périmé depuis le {jour.isoformat()} ({p.relative_to(etat.chemin).as_posix()}) : les résultats peuvent être faux')
+            elif jour and jour <= aujourdhui + datetime.timedelta(days=60):
+                etat.planifier.append(f'barème ou paramètre valable jusqu\'au {jour.isoformat()} ({p.relative_to(etat.chemin).as_posix()}) : préparer la mise à jour')
+        v = RE_VERSION_MODULE.search(texte) if p.suffix.lower() in {'.js', '.html', '.htm'} else None
+        if v and tuple(int(x) for x in v.groups()) < (1, 3, 0):
+            ancien = '.'.join(v.groups())
+    if ancien:
+        etat.planifier.append(f'module de tutoriel {ancien} : l\'accueil peut revenir à chaque lancement, pas d\'assistant « Une question ? » '
+                              '(remettre_a_niveau.py --module-prise-en-main)')
+
+
+def examiner_support_et_inventaire(etat: Etat, readme: str, base: dict | None) -> None:
+    durable = not re.search(r'(?im)^Niveau\s*:\s*partag', readme) and etat.format != 'D'
+    if durable and not (etat.chemin / 'docs' / 'support.md').exists():
+        etat.planifier.append('pas de fiche du support (docs/support.md) : le support de la DSI ne peut pas répondre seul')
+    if durable and not (etat.chemin / 'build' / 'inventaire.json').exists():
+        etat.planifier.append('pas d\'inventaire de non-régression (build/inventaire.json) : faire un paquet avec le contrôle 1.4 ou plus')
+    if base is None:
+        return
+    connu = next((o for o in base.get('outils', []) if o.get('dossier') == etat.chemin.name), None)
+    if connu is None and (etat.chemin / 'docs' / 'support.md').exists():
+        etat.planifier.append('absent de l\'assistant du support : relancer assembler_support.py')
+    elif connu and connu.get('version') != etat.version:
+        etat.planifier.append(f'assistant du support à jour de la version {connu.get("version")}, l\'outil est en {etat.version} : relancer assembler_support.py')
+
+
+def lire_base_support(chemin: str | None) -> dict | None:
+    if not chemin:
+        return None
+    m = RE_BASE_SUPPORT.search(lire(pathlib.Path(chemin)))
+    if not m:
+        sys.exit(f'Arrêt : {chemin} n\'est pas une page de l\'assistant du support (assembler_support.py).')
+    return json.loads(m.group(1))
+
+
 ICI = pathlib.Path(__file__).resolve().parent
 RE_VERSION_CONTROLE = re.compile(r"(?m)^VERSION_CONTROLE\s*=\s*'([\d.]+)'")
 
@@ -215,7 +275,7 @@ def controler(etat: Etat, aujourdhui: datetime.date, script_reference: pathlib.P
 
 
 def examiner(chemin: pathlib.Path, aujourdhui: datetime.date, avec_controle: bool, reference: str | None = None,
-             script_reference: pathlib.Path | None = None) -> Etat:
+             script_reference: pathlib.Path | None = None, base: dict | None = None) -> Etat:
     readme = lire(chemin / 'README.md')
     titre = re.search(r'(?m)^#\s*(.+)$', readme)
     fmt = re.search(r'(?im)^Format\s*:\s*([ABCD])', readme)
@@ -226,6 +286,8 @@ def examiner(chemin: pathlib.Path, aujourdhui: datetime.date, avec_controle: boo
     examiner_restauration(etat, aujourdhui)
     examiner_editeur(etat, aujourdhui)
     examiner_classe(etat, readme, reference)
+    examiner_dates_et_module(etat, aujourdhui)
+    examiner_support_et_inventaire(etat, readme, base)
     if avec_controle:
         controler(etat, aujourdhui, script_reference)
     return etat
@@ -276,6 +338,7 @@ def main(argv: list[str]) -> int:
     analyseur.add_argument('--date', type=datetime.date.fromisoformat, default=None, metavar='AAAA-MM-JJ')
     analyseur.add_argument('--sortie', help='fichier Markdown du rapport (sinon : affiché)')
     analyseur.add_argument('--fabrique', help='chemin de la skill fabrique-outils (pour repérer les contrôles embarqués anciens)')
+    analyseur.add_argument('--base-support', help='page de l\'assistant du support, pour repérer ce qu\'il faut y remettre à jour')
     options = analyseur.parse_args(argv)
     racine = pathlib.Path(options.dossier).resolve()
     if not racine.is_dir():
@@ -288,7 +351,8 @@ def main(argv: list[str]) -> int:
         return 2
     reference = version_controle_de_reference(options.fabrique)
     script_reference = controle_de_reference(options.fabrique)
-    etats = [examiner(chemin, aujourdhui, options.controler, reference, script_reference) for chemin in outils]
+    base = lire_base_support(options.base_support)
+    etats = [examiner(chemin, aujourdhui, options.controler, reference, script_reference, base) for chemin in outils]
     recherche = (options.chercher, chercher(outils, options.chercher)) if options.chercher else None
     rapport = rediger(racine, etats, aujourdhui, recherche)
     if options.sortie:
