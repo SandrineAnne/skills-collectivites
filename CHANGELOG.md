@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 0.6.0 — repères de l'ANSSI, selon l'outil
+
+**Les deux skills ont été comparées aux six fiches « ReCyF en pratique » de l'ANSSI (décembre 2026).** L'essentiel y était déjà ; les manques sont comblés, chacun seulement pour les formats d'outil concernés. Rien de nouveau pour un fichier HTML autonome ni en voie courte.
+- **Comptes et droits** (serveur, Grist) : aucun mot de passe par défaut ; accès réservé au groupe prévu par la SPEC, être connecté ne suffit pas ; rôle d'administration à part ; comptes désactivés au départ et revus une fois par an.
+- **Journal** : connexions, droits donnés ou retirés, actions sur les données ; en ajout seulement ; gardé au moins 3 mois, durée à fixer avec le DPO.
+- **Configuration du serveur** : compose, vhost et playbooks relus par l'exploitant avant la production, puisqu'ils sont écrits par une IA.
+- **Outil ouvert à l'extérieur** : double facteur pour les comptes externes, serveur séparé de celui des outils internes sensibles.
+- **Fiche DSI** : une ligne « Comptes et droits », à remplir pour un outil sur serveur ou dans Grist, « sans objet » d'office pour les autres.
+- **Entretien** : `veille_outils.py` rappelle la revue annuelle des comptes et des droits ; un outil déjà en service sans cette ligne est signalé « à planifier », sans blocage.
+- **Référence technique** : tableau de correspondance avec les objectifs ReCyF, par format.
+
+Limites : le ReCyF est un document de travail, pas encore obligatoire ; ce qui relève de la DSI (annuaire, postes d'administration, pare-feu, supervision centrale) n'est pas couvert ; cet alignement n'est ni une certification ni une preuve de conformité, et n'a pas été relu par l'ANSSI.
+
 ## 0.5.1 — relecture du code
 
 **Relecture complète avec les outils d'analyse des développeurs** (ruff, bandit, mypy, vulture, radon, ESLint), puis à la main. Aucune règle nouvelle pour les outils déjà fabriqués, sauf les écritures sur le poste qui échappaient au contrôle.

@@ -26,7 +26,7 @@ Pour chaque outil qui a un dossier (README et VERSION), le script lit :
 - `docs/composants.md` : support terminé (à traiter maintenant), fin dans moins de 6 mois (à planifier), date absente ou illisible ;
 - `docs/incidents.md` : incidents encore ouverts ;
 - `docs/derogations.md` : exceptions dont la date de revue est dépassée ;
-- `docs/fiche-dsi.md` : essai de restauration jamais fait ou de plus d'un an (format B) ;
+- `docs/fiche-dsi.md` : essai de restauration jamais fait ou de plus d'un an (format B) ; revue des comptes et des droits non datée ou de plus d'un an (formats B et D, sauf « sans objet ») ;
 - le README : référent indiqué ou non ;
 - avec `--controler` : lance le `build/fabriquer.py` de chaque outil (contrôle complet, sans paquet) et signale ceux qui échouent.
 
@@ -39,6 +39,8 @@ Dates de fin de support : `veille_outils.py` lit celles du dossier. Les vérifie
 ## La revue du parc (journée annuelle)
 
 Au-delà des contrôles, la journée annuelle décide pour chaque outil : **garder**, **mutualiser** (un autre outil fait la même chose), **retirer** (plus utilisé, ou rustine devenue inutile) ou **remonter au processus** (le problème de fond mérite d'être corrigé à la source : agence, éditeur, organisation). Le rapport de `veille_outils.py` compte les rustines et signale celles dont la revue est dépassée, ainsi que les questions-tests d'IA à rejouer. Les décisions sont reportées sur les cartes du registre des outils.
+
+Pour les outils à comptes (serveur, Grist), la journée sert aussi à la revue périodique des accès que recommande le ReCyF de l'ANSSI (une fois par an ici) : comptes des personnes parties désactivés, droits encore justifiés, adresses de `reseau-autorise.txt` encore utiles ; la date est notée dans la fiche DSI, ligne « Comptes et droits ».
 
 ## Quand une faille est annoncée
 

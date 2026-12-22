@@ -11,6 +11,7 @@ Version documentée : {{VERSION}}
 - Service demandeur : À COMPLÉTER
 - Données traitées (sensibilité) : À COMPLÉTER
 - Utilisateurs (profils, nombre) : À COMPLÉTER
+- Comptes et droits : {{COMPTES}}
 - Date de mise en service prévue : À COMPLÉTER
 - Où le code est déposé : À COMPLÉTER
 - Dernier essai de restauration réussi (date) : À COMPLÉTER

@@ -5,7 +5,7 @@ Usage : python3 veille_outils.py <dossier contenant les outils> [--chercher MOT]
 
 Un outil = un sous-dossier (jusqu'à deux niveaux) qui contient README.md et VERSION. Pour chacun, lit son dossier :
 docs/composants.md (fin de support), docs/incidents.md (incidents ouverts), docs/derogations.md (revue dépassée),
-docs/fiche-dsi.md (essai de restauration, format B), README (référent), barèmes et paramètres datés (« valable jusqu'au »),
+docs/fiche-dsi.md (essai de restauration, format B ; revue des comptes, formats B et D), README (référent), barèmes et paramètres datés (« valable jusqu'au »),
 fiche du support et inventaire de non-régression (outils durables), version du module de tutoriel et d'assistant.
   --base-support  page de l'assistant du support : signale les outils absents ou dont la version a changé depuis
                   (relancer alors assembler_support.py)
@@ -125,6 +125,20 @@ def examiner_restauration(etat: Etat, aujourdhui: datetime.date) -> None:
         etat.planifier.append('aucun essai de restauration daté')
     elif date < aujourdhui - datetime.timedelta(days=365):
         etat.planifier.append(f'dernier essai de restauration il y a plus d\'un an ({date.isoformat()})')
+
+
+def examiner_acces(etat: Etat, aujourdhui: datetime.date) -> None:
+    """Outil à comptes (serveur ou Grist) : comptes et droits revus une fois par an (ReCyF de l'ANSSI, objectif 10)."""
+    if etat.format not in ('B', 'D'):
+        return
+    ligne = re.search(r'(?im)^\s*-\s*Comptes et droits[^:\n]*:[ \t]*(.*)$', lire(etat.chemin / 'docs' / 'fiche-dsi.md'))
+    if ligne and ligne.group(1).strip().lower().startswith('sans objet'):
+        return
+    date = lire_date(ligne.group(1)) if ligne else None
+    if date is None:
+        etat.planifier.append('revue des comptes et des droits non datée (docs/fiche-dsi.md, « Comptes et droits »)')
+    elif date < aujourdhui - datetime.timedelta(days=365):
+        etat.planifier.append(f'dernière revue des comptes et des droits il y a plus d\'un an ({date.isoformat()})')
 
 
 def examiner_editeur(etat: Etat, aujourdhui: datetime.date) -> None:
@@ -284,6 +298,7 @@ def examiner(chemin: pathlib.Path, aujourdhui: datetime.date, avec_controle: boo
     examiner_composants(etat, aujourdhui)
     examiner_suivi(etat, aujourdhui)
     examiner_restauration(etat, aujourdhui)
+    examiner_acces(etat, aujourdhui)
     examiner_editeur(etat, aujourdhui)
     examiner_classe(etat, readme, reference)
     examiner_dates_et_module(etat, aujourdhui)

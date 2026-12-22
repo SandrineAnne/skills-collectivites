@@ -2,7 +2,7 @@
 name: fabrique-outils
 description: "Méthode et socle qualité pour fabriquer dans une collectivité un outil durable avec Claude Cowork : HTML partagé, application web conteneurisée, MSI ou Grist. DÉCLENCHER quand l'outil servira à d'autres que son auteur ou dans la durée, traite des données de personnes, s'installe sur un serveur ou un poste, remplace un outil existant, ou est montré régulièrement aux élus ou à l'extérieur ; aussi pour faire évoluer ou reprendre un tel outil, ou sur transcription d'un besoin. NE PAS DÉCLENCHER pour un fichier HTML jetable, pour soi ou une réunion (calculette, graphique de diaporama, mini-tableau de bord ponctuel, sans donnée de personne). Dans le doute, déclencher et poser la question du curseur. Impose : questions en mots simples, SPEC validée avant de coder, jalons selon la grille de vigilance, sécurité, RGPD et accessibilité (RGAA) dès la conception, tutoriel, paquet contrôlé pour la DSI, partage et transmission. Ne couvre pas : assistants documentaires, macros, documents, scripts d'exploitation."
 metadata:
-  version: "0.5.1"
+  version: "0.6.0"
 ---
 
 # Fabrique d'outils et d'applications
@@ -85,7 +85,7 @@ La skill vise un outil avec une interface et des utilisateurs. Pour le reste, le
 | Niveau | Démarche |
 |---|---|
 | Vert (seuil de votre grille, aucun bloquant) | SPEC courte ; jalons 1 et 2 fusionnables ; mise en service validée par la cellule |
-| Orange (seuil de votre grille, aucun bloquant) | Les 3 jalons ; plan d'actions daté dans la SPEC ; avis de la cybersécurité, et du DPO si données personnelles, avant la mise en service |
+| Orange (seuil de votre grille, aucun bloquant) | Les 3 jalons ; plan d'actions daté dans la SPEC ; avis de la cybersécurité (qui décide s'il faut une analyse de risque ou une homologation), et du DPO si données personnelles, avant la mise en service |
 | Rouge (seuil de votre grille, ou un bloquant) | Ne pas coder tel quel : proposer une conception qui lève les points bloquants (presque toujours possible à ce stade), puis réévaluer |
 
 La grille intégrée (`references/grille-vigilance.md`) est un modèle à remplir avec votre cybersécurité ; une fois remplie, en cas d'écart avec sa skill, la sienne prime (`scripts/verifier_grille.py`). Score vert mais données sensibles : le signaler à la cellule. Si l'agent veut aller plus vite (« vas-y »), respecter son choix sauf face à un point bloquant, et noter ce qui n'a pas été validé dans `docs/derogations.md`.
@@ -150,16 +150,16 @@ Le format A échappe à plusieurs points de la grille (pas de stockage serveur, 
 
 ## Quinze règles non négociables
 
-Détail dans `references/socle-technique.md` ; entre parenthèses, les sujets de la grille évités.
+Détail dans `references/socle-technique.md` ; entre parenthèses, les sujets de la grille évités. Elles s'appuient sur le référentiel ReCyF de l'ANSSI (NIS 2), pour ce qui touche l'outil fabriqué : `socle-technique.md`, § 8.
 
 1. Aucun secret dans le code ni dans le compose : `.env` sur le serveur, `.env.exemple` factice livré (secrets en dur).
 2. Aucune donnée envoyée à une IA externe, Cowork compris : développer sur des données fictives ou anonymisées ; jamais d'appel à l'API Anthropic (IA externe).
 3. L'outil aide, l'humain décide : aucun classement, score ou tri de personnes sans avis préalable du DPO ; tout résultat est une proposition à vérifier (décision par l'IA, sans vérification humaine).
 4. Interne par défaut : joignable seulement depuis le réseau interne, derrière le frontal HTTPS, jamais en direct ; toute ouverture à l'extérieur est une décision écrite (accès depuis Internet).
-5. Comptes nominatifs dès qu'il y a des données partagées ; jamais de compte générique sans exception notée ; mots de passe hachés (authentification, mots de passe et comptes partagés). Mode d'authentification standard : en attente.
-6. Journal « qui, quoi, quand » pour toute donnée partagée (traçabilité).
+5. Comptes nominatifs dès qu'il y a des données partagées ; jamais de compte générique sans exception notée ; mots de passe hachés, aucun mot de passe par défaut ; accès réservé au groupe prévu par la SPEC (être connecté ne suffit pas), rôle d'administration à part ; comptes retirés au départ et revus une fois par an (authentification, mots de passe et comptes partagés). Mode d'authentification standard : en attente.
+6. Journal « qui, quoi, quand » pour toute donnée partagée : connexions, droits donnés ou retirés, actions sur les données ; en ajout seulement, gardé au moins 3 mois (traçabilité).
 7. Composants figés et vérifiés : versions précises, analyse des vulnérabilités à chaque version (code ni relu ni analysé). Tests exécutés et réussis avant toute livraison.
-8. Un référent et un suppléant par fonction, procédure de mise à jour écrite, code déposé chez la DSI à chaque version (une seule personne, documentation et code non remis).
+8. Un référent et un suppléant par fonction, procédure de mise à jour écrite, code déposé chez la DSI à chaque version ; configuration du serveur (compose, vhost, playbooks) relue par l'exploitant avant la production (une seule personne, documentation et code non remis).
 9. **Composants maintenus :** chaque composant est listé avec sa date de fin de support ; un composant sans support n'est pas livré (hors grille).
 10. **Tout fichier reçu est suspect :** taille et type contrôlés, XML sans entités externes, exports tableur neutralisés contre les formules, rien d'importé inséré tel quel dans une page.
 11. **Appels réseau déclarés :** toute adresse écrite dans le code figure dans `reseau-autorise.txt` avec sa raison, aucune n'est construite à l'exécution ; en format A, chaque page porte la balise de sécurité (CSP) que `fabriquer.py` indique : c'est le navigateur qui bloque le reste (IA externe).

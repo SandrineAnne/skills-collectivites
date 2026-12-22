@@ -736,6 +736,8 @@ def essais_format_a(tmp: pathlib.Path) -> None:
     r = run('creer_projet.py', 'demo-a', '--format', 'A', '--dest', str(tmp))
     projet = tmp / 'demo-a'
     verifier(r.returncode == 0 and not (projet / 'deploy').exists(), 'projet A créé sans dossier deploy/', r.stdout + r.stderr)
+    verifier('- Comptes et droits : sans objet' in lire(projet / 'docs' / 'fiche-dsi.md'),
+             'fiche DSI d\'un HTML autonome : comptes et droits « sans objet », rien à remplir')
     completer(projet)
     r = fabriquer(projet)
     verifier(r.returncode == 0 and bool(list((projet / 'dist').glob('*.zip'))), 'projet A correct accepté et empaqueté', r.stdout + r.stderr)
@@ -745,6 +747,10 @@ def essais_format_c(tmp: pathlib.Path) -> None:
     print('\n— Format C (programme installé sur le poste) : rien n\'est écrit dans les fichiers du poste')
     r = run('creer_projet.py', 'demo-c', '--format', 'C', '--dest', str(tmp))
     projet = tmp / 'demo-c'
+    run('creer_projet.py', 'demo-d', '--format', 'D', '--dest', str(tmp))
+    verifier('- Comptes et droits : sans objet' in lire(projet / 'docs' / 'fiche-dsi.md')
+             and '- Comptes et droits : À COMPLÉTER' in lire(tmp / 'demo-d' / 'docs' / 'fiche-dsi.md'),
+             'fiche DSI : comptes et droits à remplir pour Grist (revue annuelle), « sans objet » pour un programme du poste')
     completer(projet)
     r = fabriquer(projet, '--sans-paquet')
     verifier(r.returncode == 0 and 'Python, PowerShell et Node' in r.stdout, 'projet C correct accepté, contrôle étendu à Python, PowerShell, Node',

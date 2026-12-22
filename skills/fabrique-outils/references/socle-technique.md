@@ -53,7 +53,7 @@ Dans l'espace de travail de Claude (jamais dans un dossier du poste de l'agent),
 - **Réseau :** interne par défaut ; frontal HTTPS du serveur, conteneur jamais joignable en direct (valeurs concrètes : `environnement-collectivite.md`). Ouverture à l'extérieur : `ouverture-externe.md`.
 - **Appels sortants :** aucun, hors la liste de `reseau-autorise.txt`. Jamais d'appel à l'API Anthropic (règle par défaut, à adapter dans `environnement-collectivite.md`).
 - **Composants maintenus :** chaque composant (langage, bibliothèque, image, base) figure dans `docs/composants.md` avec sa **date de fin de support, vérifiée au jalon 3 sur le site de l'éditeur**. Un composant déjà sans support n'est pas livré ; un support qui se termine dans moins de 6 mois est signalé à la livraison. Cette règle complète la grille de vigilance sans en modifier le contenu.
-- **Journal applicatif :** qui, quoi, quand (horodatage en UTC), sans contenu sensible dans le journal ; durée de conservation à fixer avec le DPO ; rotation prévue ; accès restreint.
+- **Journal applicatif :** qui, quoi, quand (horodatage en UTC, horloge du serveur synchronisée) pour les connexions réussies et échouées, les droits donnés ou retirés, les actions sur les données et l'administration ; sans contenu sensible ; écrit en ajout seulement, sans fonction pour le modifier ou l'effacer depuis l'outil ; dans le dossier des données (sauvegardé avec elles), et remonté à la supervision centrale quand la DSI en a une ; durée fixée avec le DPO, au moins 3 mois (repère de l'ANSSI) ; rotation prévue ; accès restreint.
 - **Données personnelles ou sensibles :** avis du DPO avant toute donnée réelle (point de la grille sur l’avis du DPO) ; fiche de traitement si nécessaire.
 - **Décisions sur des personnes :** un outil qui classe, note ou trie des personnes (candidats, bénéficiaires, agents) prépare une décision (point bloquant de la grille) : avis du DPO avant de le construire, et l'outil présente toujours ses résultats comme des propositions que l'agent vérifie.
 - **Exceptions :** toute règle mise de côté (compte partagé, mise en service avant avis…) est notée dans `docs/derogations.md` (règle, ce qui est fait à la place, raison, décideur par fonction, date, date de revue, avis demandé). Une exception non notée n'existe pas ; une exception notée est visible de la cybersécurité et de la DSI.
@@ -89,7 +89,9 @@ Un fichier XML reçu se lit sans entités externes : `XMLParser(resolve_entities
 
 Le mode standard n'est pas encore arrêté (voir `decisions-a-prendre.md`). En attendant :
 
-- règles fixes : comptes nominatifs, aucun compte générique (sinon exception notée), mots de passe hachés (argon2 ou bcrypt) si l'application en stocke, journal relié à l'identité ;
+- règles fixes : comptes nominatifs, aucun compte générique (sinon exception notée, avec ce qui garde la trace de qui a agi), mots de passe hachés (argon2 ou bcrypt) si l'application en stocke, journal relié à l'identité ;
+- droits : être connecté ne suffit pas, l'accès est réservé au groupe ou au rôle prévu par la SPEC ; un rôle d'administration à part, donné à peu de personnes ; un compte technique propre à l'application (base, annuaire), jamais utilisé par une personne ni par une autre application ; aucun mot de passe par défaut, ni celui d'un composant ni une valeur reprise de `.env.exemple` ;
+- cycle de vie : un compte est désactivé dès le départ de la personne (plutôt que supprimé, pour garder la trace) ; comptes et droits revus une fois par an, date notée dans la fiche DSI (la revue des outils la rappelle) ;
 - sessions : cookies `HttpOnly`, `Secure`, `SameSite`, durée limitée, protection contre les envois forcés (CSRF) pour les actions qui modifient des données ; limitation des tentatives de connexion ;
 - concevoir l'application pour que l'authentification soit remplaçable : l'identité de l'utilisateur est lue à un seul endroit du code ;
 - présenter les options à la cellule avec leur effet sur la grille :
@@ -99,6 +101,8 @@ Le mode standard n'est pas encore arrêté (voir `decisions-a-prendre.md`). En a
 | Annuaire AD en LDAPS | Comptes nominatifs, désactivés automatiquement au départ de l'agent ; aucun mot de passe à gérer | Compte dans la grille (connexion à l'annuaire) |
 | Portail d'authentification en frontal (par exemple Authelia) | Application déchargée de l'authentification ; un portail commun possible pour toutes les applis d'un serveur | Base de comptes propre : mots de passe à gérer (grille) ; adossé à l'annuaire : connexion à l'annuaire (grille) |
 | Comptes locaux dans l'application | Simple à démarrer | À éviter : gestion des mots de passe et traçabilité à coder soi-même (deux points de la grille) |
+
+L'ANSSI va dans le même sens : préférer la fédération d'identité (l'annuaire) à des mots de passe propres à chaque application.
 
 ## 5. Spécificités par format
 
@@ -127,7 +131,8 @@ Principes, valables quel que soit le serveur ; les valeurs concrètes de votre c
 - inscription dans la supervision des conteneurs et mise à jour du schéma d'infrastructure ;
 - l'application expose une **adresse de santé** (`/sante`) qui répond 200 et donne sa version ; ses journaux vont sur la sortie standard ;
 - image construite sur place : `Dockerfile` à partir de `deploy/Dockerfile.exemple` (image de base figée, dépendances avec empreintes, utilisateur non root) ;
-- déploiement par `playbook_deploy.yaml` (Semaphore), contrôle par `playbook_check.yaml`, sur un serveur Podman ou Docker (variable `moteur`).
+- déploiement par `playbook_deploy.yaml` (Semaphore), contrôle par `playbook_check.yaml`, sur un serveur Podman ou Docker (variable `moteur`) ;
+- **configuration relue** : le compose, le vhost et les playbooks écrits par Claude partent des gabarits du socle et sont relus par l'exploitant avant la production (l'ANSSI met en garde contre les configurations générées par une IA).
 
 ### C. Bureau (MSI)
 
@@ -162,6 +167,7 @@ Le contrôle refuse aussi, sur le poste : une archive ouverte en écriture ou en
 ### D. Grist
 
 - Un document par besoin dans l'espace de travail du service ; colonnes et formules décrites dans la SPEC ; widgets personnalisés versionnés comme du code.
+- Accès par les règles de Grist, donnés à des groupes plutôt qu'à des personnes une à une ; même cycle de vie des comptes et même revue annuelle que le format B (§ 4).
 
 ## 6. Scalabilité, pérennité, fin de vie
 
@@ -209,3 +215,21 @@ Sujets que couvre généralement une grille de vigilance (modèle à remplir : `
 | Une seule personne | Référent et suppléant, procédure de mise à jour |
 | Pas de documentation, code non remis | Documentation versionnée, dépôt chez la DSI à chaque version |
 | *(hors grille)* Composants non maintenus | Règle propre à la skill : `docs/composants.md` avec dates de fin de support, contrôlé par `fabriquer.py` |
+
+### Référentiel ReCyF de l'ANSSI : ce qui touche l'outil, selon son format
+
+ReCyF est le référentiel qui prépare l'application de la loi Résilience, transposition de NIS 2 (document de travail de l'ANSSI publié en mars 2026, pas encore obligatoire : loi Résilience votée le 15/12/2026, promulgation et décrets attendus au 22/12/2026). Vérifier avec la DSI si la collectivité sera concernée et où en sont les textes. Repris ici : les fiches « ReCyF en pratique » de décembre 2026. La skill n'en reprend que ce qui concerne un outil maison ; le reste (annuaire, postes d'administration, pare-feu, supervision centrale) relève de la DSI.
+
+| Objectif ReCyF | Réponse dans l'outil | Formats |
+|---|---|---|
+| 1 Recensement des systèmes | Registre des outils, fiche DSI ; classe (disponibilité) et grille (confidentialité) | tous, niveau durable |
+| 5.B, 18 Mises à jour, configuration sécurisée | Composants datés, analyse à chaque version, gabarits durcis ; configuration relue par l'exploitant | B, C |
+| 7 Cloisonnement, filtrage | Interne par défaut, frontal HTTPS, `reseau-autorise.txt` ; serveur à part pour un outil ouvert à l'extérieur (`ouverture-externe.md`) | B |
+| 8 Accès distants | Double facteur pour les comptes externes (`ouverture-externe.md`) | B ouvert à l'extérieur |
+| 10 Identités et droits | Comptes nominatifs, compte technique propre, aucun mot de passe par défaut, accès par groupe, désactivation au départ, revue annuelle (§ 4) | B, D |
+| 11 Comptes d'administration | Rôle d'administration à part dans l'outil ; le serveur est administré par la DSI | B |
+| 9, 5.B Logiciels des postes | Installation par la DSI, jamais par l'agent ; MSI signé, pour pouvoir l'autoriser par son éditeur (AppLocker) | C |
+| 20 Supervision | Journal : connexions, droits, actions ; en ajout seulement ; au moins 3 mois (§ 3) | B |
+| 16 Approche par les risques | Grille de vigilance ; au niveau orange, la cybersécurité décide d'une analyse de risque ou d'une homologation | orange, rouge |
+
+Un HTML autonome (format A) n'a ni compte ni serveur : seuls le recensement et les composants le concernent. La voie courte n'ajoute rien.
