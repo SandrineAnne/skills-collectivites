@@ -84,7 +84,7 @@ OBLIGATOIRES_B = ['deploy/.env.exemple', 'deploy/procedure-installation.md', 'de
 # Niveau « partagé » : un HTML utilisé par quelques collègues. Socle minimal pour tous, le reste vient avec le niveau durable.
 OBLIGATOIRES_PARTAGE = ['README.md', 'SPEC.md', 'CHANGELOG.md', 'VERSION', '.gitignore', 'reseau-autorise.txt', 'docs/partage.md']
 NIVEAU_PARTAGE = 'partagé'
-VERSION_CONTROLE = '1.4'   # version de ce contrôle : la revue des outils repère les dossiers qui en embarquent une ancienne
+VERSION_CONTROLE = '1.5'   # version de ce contrôle : la revue des outils repère les dossiers qui en embarquent une ancienne
 FICHIERS_DE_SURETE = {'README.md', 'VERSION', '.gitignore', 'reseau-autorise.txt'}   # sans eux, les contrôles de sûreté ne peuvent pas tourner
 NIVEAU_DURABLE = 'durable'
 
@@ -214,9 +214,14 @@ class Contexte:
         else:
             self.bilan.non_teste(f'« {outil} » absent — non fait : {role}')
 
-    def derogation_notee(self, *mots: str) -> bool:
+    def ligne_derogation(self, mot: str) -> str | None:
+        """La ligne de docs/derogations.md qui cite ce mot entier, en minuscules (« RS-01 » ne se confond pas avec « RS-010 »)."""
+        motif = re.compile(rf'(?<!\w){re.escape(mot.lower())}(?!\w)')
         texte = (self.texte(self.racine / 'docs' / 'derogations.md') or '').lower()
-        return any(mot.lower() in texte for mot in mots)
+        return next((ligne for ligne in texte.splitlines() if motif.search(ligne)), None)
+
+    def derogation_notee(self, *mots: str) -> bool:
+        return any(self.ligne_derogation(mot) is not None for mot in mots)
 
 
 # ================================================================ petits outils
@@ -580,14 +585,21 @@ POSTE_PYTHON = [
                 r'shutil\.(?:rmtree|move|copy|copy2|copyfile|copytree)|send2trash(?:\.send2trash)?)\('),
      'suppression, déplacement, renommage ou copie de fichiers'),
     (re.compile(r'\.(?:unlink|rmdir)\('), 'suppression de fichier ou de dossier'),
+    (re.compile(r'\bZipFile\([^)\n]*["\'][wa]["\']|\btarfile\.open\([^)\n]*["\'][wa](?::\w*)?["\']'),
+     'archive ouverte en écriture ou en ajout : écraserait ou modifierait un fichier existant'),
+    (re.compile(r'\bos\.open\((?![^)\n]*O_EXCL)[^)\n]*O_(?:WRONLY|RDWR|TRUNC|APPEND)'), 'fichier ouvert en écriture par os.open, sans création exclusive'),
+    (re.compile(r'\bsqlite3\.connect\((?!\s*["\']:memory:["\'])(?![^)\n]*mode=ro)|\b(?:shelve|dbm)\.open\('),
+     'base de données enregistrée sur le poste (garder la base en mémoire, ou passer au format B)'),
 ]
 POSTE_SCRIPT = [
-    (re.compile(r'(?i)\b(?:Set-Content|Add-Content|Out-File|Clear-Content|Remove-Item|Move-Item|Rename-Item|Copy-Item)\b'
+    (re.compile(r'(?i)\b(?:Set-Content|Add-Content|Out-File|Clear-Content|Remove-Item|Move-Item|Rename-Item|Copy-Item'
+                r'|Export-Csv|Export-Clixml|Tee-Object|Start-Transcript)\b|\bNew-Item\b[^\n]*-Force\b'
                 r'|\[(?:System\.)?IO\.File\]::(?:Write|Append|Delete|Move|Copy|Replace)'), 'écriture, suppression ou déplacement de fichiers'),
     (re.compile(r'(?im)^\s*@?\s*(?:del|erase|move|ren|rename|rd|rmdir|copy|xcopy|robocopy)\b'), 'commande qui supprime, déplace ou copie des fichiers'),
 ]
 POSTE_NODE = [
-    (re.compile(r'\bfs(?:\.promises)?\.(?:writeFile|appendFile|unlink|rm|rmdir|rename|copyFile|cp|truncate)(?:Sync)?\('),
+    (re.compile(r'\bfs(?:\.promises)?\.(?:writeFile|appendFile|unlink|rm|rmdir|rename|copyFile|cp|truncate|createWriteStream)(?:Sync)?\('
+                r'|\bfs(?:\.promises)?\.open(?:Sync)?\([^)\n]*["\'][wa]\+?["\']'),
      'écriture, suppression ou déplacement de fichiers'),
 ]
 RE_ENREGISTREMENT_BIBLIOTHEQUE = re.compile(r'\.(?:save|to_csv|to_excel|to_json|to_parquet|savefig)\(')
@@ -948,7 +960,7 @@ def hotes_autorises(ctx: Contexte) -> set[str]:
             if not mots:
                 continue
             hote = re.sub(r'(?i)^[a-z]+://', '', mots[0]).split('/')[0].lower()
-            if '*' in hote or '.' not in hote and hote != 'localhost':
+            if '*' in hote or ('.' not in hote and hote != 'localhost'):
                 ctx.bilan.erreur(f'reseau-autorise.txt : « {mots[0]} » n\'est pas un nom d\'hôte complet (pas de joker, pas de domaine entier)')
                 continue
             ctx._hotes.add(hote)
@@ -2725,14 +2737,19 @@ def lire_revue(ctx: Contexte) -> tuple[dict[str, str | None], list[list[str]]] |
     if texte is None:
         return None
     champs = {nom: champ_fiche(texte, nom) for nom in ('Version revue', 'Date', 'Périmètre', 'Revue faite par', 'Résultat')}
-    constats = [c + [''] * (8 - len(c)) for c in lignes_tableau(texte) if c and RE_CONSTAT.match(c[0].strip())]
+    constats = [c + [''] * (8 - len(c)) for c in lignes_tableau(texte) if c and RE_CONSTAT.match(c[0].strip())]   # cases manquantes : vides
     return champs, constats
+
+
+def revue_exigee(ctx: Contexte) -> bool:
+    """Seul un outil durable passe la revue ; un document Grist n'a pas de code à relire (ses règles d'accès le sont)."""
+    return ctx.niveau == NIVEAU_DURABLE and ctx.format != 'D'
 
 
 def resume_revue(ctx: Contexte) -> str:
     """Une ligne pour le dossier de transmission."""
-    if ctx.niveau != NIVEAU_DURABLE or ctx.format == 'D':
-        return 'non exigée à ce niveau'
+    if not revue_exigee(ctx):
+        return 'non exigée pour Grist' if ctx.format == 'D' else 'non exigée à ce niveau'
     lu = lire_revue(ctx)
     if lu is None or a_completer(lu[0]['Version revue']):
         return 'à faire'
@@ -2740,9 +2757,44 @@ def resume_revue(ctx: Contexte) -> str:
     return f"version {champs['Version revue']} · {len(constats)} constat(s) · {champs['Résultat'] or 'résultat non renseigné'}"
 
 
+def _entete_revue(ctx: Contexte, champs: dict[str, str | None]) -> bool:
+    """Vrai si l'en-tête est rempli et porte sur la version livrée ; sinon le dit et renvoie faux."""
+    vides = [nom for nom, valeur in champs.items() if a_completer(valeur)]
+    if vides:
+        ctx.exiger(f'Revue de sécurité à faire ou à compléter ({REVUE}) : ' + ', '.join(vides))
+        return False
+    revue = re.search(r'\d+\.\d+\.\d+', champs['Version revue'] or '')
+    if ctx.version and (not revue or revue.group(0) != ctx.version):
+        ctx.exiger(f"Revue de sécurité faite pour la version {champs['Version revue']}, pas pour {ctx.version} : "
+                   'revoir les changements depuis la version revue')
+        return False
+    return True
+
+
+def _constat_en_ordre(ctx: Contexte, constat: list[str]) -> bool:
+    """Un constat est corrigé, ou en exception notée ; le statut est la dernière case (une barre dans le texte ne le décale pas)."""
+    numero, fichier, gravite, statut = constat[0], constat[1], constat[2], constat[-1]
+    etat = statut.strip().lower()
+    if not etat or etat.startswith('ouvert') or a_completer(statut):
+        ctx.exiger(f'Revue de sécurité : {numero} ({gravite or "gravité ?"}, {fichier or "fichier ?"}) encore ouvert : '
+                   'le corriger avec un test qui rejoue l\'attaque, ou noter une exception')
+        return False
+    if etat.startswith('exception'):
+        ligne = ctx.ligne_derogation(numero)
+        if ligne is None:
+            ctx.exiger(f'Revue de sécurité : {numero} en exception, mais absent de docs/derogations.md (décideur, raison, date de revue)')
+            return False
+        if gravite.strip().lower().startswith('élev') and not re.search(r'cyber|rssi', ligne):
+            ctx.bilan.alerte(f'Revue de sécurité : {numero}, faille de gravité élevée laissée en exception : c\'est à l\'équipe '
+                             'cybersécurité d\'en décider, la nommer dans docs/derogations.md (references/revue-securite.md)')
+    elif etat.startswith('corrig') and 'test' not in etat:
+        ctx.bilan.alerte(f'Revue de sécurité : {numero} corrigé sans test cité (un défaut corrigé = un test ajouté)')
+    return True
+
+
 def controle_revue_securite(ctx: Contexte) -> None:
     """Outil durable : revue de sécurité de la version livrée, sans constat ouvert (references/revue-securite.md)."""
-    if ctx.niveau != NIVEAU_DURABLE or ctx.format == 'D':
+    if not revue_exigee(ctx):
         return                                             # voie courte : socle de sûreté ; Grist : règles d'accès relues
     lu = lire_revue(ctx)
     if lu is None:
@@ -2750,27 +2802,10 @@ def controle_revue_securite(ctx: Contexte) -> None:
                    'constats corrigés avec un test avant la livraison)')
         return
     champs, constats = lu
-    vides = [nom for nom, valeur in champs.items() if a_completer(valeur)]
-    if vides:
-        ctx.exiger(f'Revue de sécurité à faire ou à compléter ({REVUE}) : ' + ', '.join(vides))
+    if not _entete_revue(ctx, champs):
         return
-    revue = re.search(r'\d+\.\d+\.\d+', champs['Version revue'] or '')
-    if ctx.version and (not revue or revue.group(0) != ctx.version):
-        ctx.exiger(f"Revue de sécurité faite pour la version {champs['Version revue']}, pas pour {ctx.version} : "
-                   'revoir les changements depuis la version revue')
-    problemes = 0
-    for numero, fichier, gravite, *_reste, statut in (c[:8] for c in constats):
-        etat = statut.strip().lower()
-        if not etat or etat.startswith('ouvert') or a_completer(statut):
-            problemes += 1
-            ctx.exiger(f'Revue de sécurité : {numero} ({gravite or "gravité ?"}, {fichier or "fichier ?"}) encore ouvert : '
-                       'le corriger avec un test qui rejoue l\'attaque, ou noter une exception')
-        elif etat.startswith('exception') and not ctx.derogation_notee(numero):
-            problemes += 1
-            ctx.exiger(f'Revue de sécurité : {numero} en exception, mais absent de docs/derogations.md (décideur, raison, date de revue)')
-        elif etat.startswith('corrig') and 'test' not in etat:
-            ctx.bilan.alerte(f'Revue de sécurité : {numero} corrigé sans test cité (un défaut corrigé = un test ajouté)')
-    if not problemes and revue and revue.group(0) == ctx.version:
+    en_ordre = [_constat_en_ordre(ctx, c) for c in constats]
+    if all(en_ordre):
         ctx.bilan.reussi(f"Revue de sécurité de la version {ctx.version} : {len(constats)} constat(s), aucun ouvert")
 
 

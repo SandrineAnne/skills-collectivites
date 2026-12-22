@@ -44,7 +44,10 @@ def resultats_precedents(chemin: str | None) -> dict[str, str]:
     texte = pathlib.Path(chemin).read_text(encoding='utf-8')
     resultats = {}
     for bloc in re.split(r'(?m)^### Cas ', texte)[1:]:
-        numero = re.match(r'\s*([^\s—]+)', bloc).group(1)
+        trouve = re.match(r'\s*([^\s—]+)', bloc)
+        if trouve is None:                                  # titre « ### Cas » sans numéro : bloc ignoré
+            continue
+        numero = trouve.group(1)
         if re.search(r'(?i)\[x\]\s*conforme', bloc):
             resultats[numero] = 'conforme'
         elif re.search(r'(?i)\[x\]\s*écart', bloc):

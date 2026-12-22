@@ -47,7 +47,7 @@ def jeton_factice() -> str:
 
 
 def lancer(script: str, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(ICI / script), *args], capture_output=True, text=True, timeout=300)
+    return subprocess.run([sys.executable, str(ICI / script), *args], capture_output=True, text=True, timeout=300, check=False)
 
 
 class Banc:

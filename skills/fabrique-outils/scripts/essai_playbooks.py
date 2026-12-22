@@ -15,13 +15,13 @@ from __future__ import annotations
 
 import contextlib
 import http.server
-import tarfile
 import os
 import pathlib
 import shutil
 import socket
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 

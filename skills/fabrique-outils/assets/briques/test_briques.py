@@ -5,8 +5,8 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import entrees  # noqa: E402
-import tracabilite  # noqa: E402
+import entrees
+import tracabilite
 
 VERSIONS = {'Trame 2026': ['Code station', 'Date du bilan', 'Débit entrée'], 'Trame 2025': ['Code station', 'Date', 'Débit']}
 

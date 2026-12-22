@@ -189,7 +189,7 @@
   }
   function copier(texte, b) {
     const z = document.createElement('textarea'); z.value = texte; z.style.position = 'fixed'; z.style.opacity = '0';
-    document.body.appendChild(z); z.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.appendChild(z); z.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; }
     z.remove(); b.textContent = ok ? 'Copié' : 'Copie impossible : sélectionner le texte'; $('#q').focus();
   }
   function reponse(b, x) {

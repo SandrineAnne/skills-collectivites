@@ -311,8 +311,8 @@ def rediger(racine: pathlib.Path, etats: list[Etat], aujourdhui: datetime.date, 
     planifier = [e for e in etats if not e.maintenant and e.planifier]
     ordre = [e for e in etats if not e.maintenant and not e.planifier]
     lignes = [f'# Revue des outils — {aujourdhui.isoformat()}', '',
-              f'{len(etats)} outil(s) examiné(s) : {len(maintenant)} à traiter maintenant, {len(planifier)} à planifier, {len(ordre)} en ordre ; '
-              f'dont {sum(e.rustine for e in etats)} rustine(s).', '']
+              (f'{len(etats)} outil(s) examiné(s) : {len(maintenant)} à traiter maintenant, {len(planifier)} à planifier, {len(ordre)} en ordre ; '
+               f'dont {sum(e.rustine for e in etats)} rustine(s).'), '']
     if recherche:
         mot, trouves = recherche
         lignes += [f'## Outils qui mentionnent « {mot} »', *([f'- {t}' for t in trouves] or ['- aucun']), '']

@@ -151,6 +151,8 @@ with flux:
     document.save(flux)                           # la bibliothèque écrit dans le fichier neuf, jamais dans un existant
 ```
 
+Le contrôle refuse aussi, sur le poste : une archive ouverte en écriture ou en ajout (`ZipFile(…, 'w')`, `tarfile.open(…, 'w:gz')` ; `'x'` crée une archive neuve et passe), une base SQLite, `shelve` ou `dbm` enregistrée dans un fichier (en mémoire, ou lue seulement avec `mode=ro`, elle passe), les exports PowerShell (`Export-Csv`, `Tee-Object`…) et les flux d'écriture de Node (`createWriteStream`). Un outil qui doit garder des données d'une fois sur l'autre passe au format B.
+
   Les bibliothèques qui enregistrent elles-mêmes (`doc.save`, `to_excel`…) reçoivent ainsi un fichier neuf déjà ouvert, jamais un chemin. Les scripts de construction du MSI vont dans `deploy/` ou `build/`.
 
 - Exécutable, signature, antivirus : voir `environnement-collectivite.md`, section « Postes Windows » (jamais PS2EXE).
