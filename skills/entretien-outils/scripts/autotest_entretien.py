@@ -357,6 +357,9 @@ def essais_support(banc: Banc, tmp: pathlib.Path) -> None:
 
 def essais_fiche_claude(banc: Banc, tmp: pathlib.Path) -> None:
     print('\n— Cas d\'essai de la skill à rejouer (fiche_essais_claude.py)')
+    if not (banc.fabrique / 'evals' / 'evals.json').exists():
+        print('  ⚠ NON TESTÉ : pas de cas d\'essai dans cette copie de la skill (le dossier evals/ ne fait pas partie du paquet installé)')
+        return
     script = ICI / 'fiche_essais_claude.py'
     premiere = tmp / 'passages' / 'premiere.md'
     r = lancer(script, str(banc.fabrique), '--modele', 'Claude essai', '--sortie', str(premiere), '--date', DATE)
