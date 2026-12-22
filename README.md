@@ -1,27 +1,29 @@
-# Fabriquer et entretenir des outils avec l’IA — deux skills Claude
+# Fabriquer et maintenir ses outils maison — deux skills Claude
 
-**Version 0.4.0 · ébauche publique · à tester, critiquer, améliorer.**
+**Version 0.5.0 · ébauche publique · à tester, critiquer, améliorer.**
 
 Avec Claude, un agent peut fabriquer lui-même, en quelques heures, l’outil dont son service a besoin. Entretenir cet outil dure des années. Ces deux skills génériques encadrent les deux temps, pour toute collectivité ou administration qui veut laisser ses agents créer sans renoncer à la sûreté. Elles sont nées d’un premier usage au Département du Loiret ; nous les partageons pour que d’autres les essaient et nous aident à les améliorer.
 
 <p align="center">
-  <img src="docs/images/fabrique-outils.png" alt="Infographie : fabriquer ses outils avec l’IA, la liberté de créer, la sûreté en plus" width="49%">
-  <img src="docs/images/entretien-outils.png" alt="Infographie : un outil naît en quelques heures, il vit des années" width="49%">
+  <img src="docs/images/fabrique-outils.png" alt="Affiche : fabriquer ses outils maison avec l’IA, du besoin à la livraison, avec ce que le contrôle vérifie" width="49%">
+  <img src="docs/images/entretien-outils.png" alt="Affiche : maintenir ses outils maison, un outil naît en quelques heures et vit des années" width="49%">
 </p>
 
 | Skill | À quoi elle sert |
 |---|---|
-| [`fabrique-outils`](skills/fabrique-outils) | Fabriquer un outil : questions en mots simples, fiche d’une page validée avant de coder, tutoriel et assistant « Une question ? » intégrés, contrôle automatique, paquet d’installation pour la DSI |
+| [`fabrique-outils`](skills/fabrique-outils) | Fabriquer un outil : questions en mots simples, fiche d’une page validée avant de coder, tutoriel et assistant « Une question ? » intégrés, contrôle automatique, revue de sécurité des outils durables, paquet d’installation pour la DSI |
 | [`entretien-outils`](skills/entretien-outils) | L’entretenir : dépannage, évolution, reprise d’un outil sans dossier, veille, revue annuelle du parc, assistant du support pour la DSI |
 
 Un même dossier suit chaque outil de la fabrication à l’entretien.
 
 ## Les principes
 
-- **Libérer la création, cadrer sans freiner.** Le socle de sûreté s’applique toujours, même à un brouillon : aucun secret dans le code, aucune donnée réelle de personne, aucun appel vers Internet non déclaré, aucun code dangereux. Le reste (documentation, tests, composants à jour) n’est exigé que lorsque l’outil est installé pour d’autres.
+- **Libérer la création, cadrer sans freiner.** Le socle de sûreté s’applique toujours, même à un brouillon : aucun secret dans le code, aucune donnée réelle de personne, aucun appel vers Internet non déclaré, aucun code dangereux, aucune écriture dans les fichiers du poste. Le reste (documentation, tests, composants à jour) n’est exigé que lorsque l’outil est installé pour d’autres.
 - **Accessible, même petit.** Tout outil partagé est construit pour être utilisable par une personne handicapée (clavier, lecteur d’écran, contrastes, zoom), et affiche « Accessibilité : non conforme » tant qu’aucun audit RGAA ne dit mieux : c’est ce que demande la loi, y compris pour les outils internes.
 - **Aidé sans être dérangé.** Le tutoriel ne s’ouvre seul qu’à la première utilisation ; ensuite un bouton. Quand c’est utile, un assistant « Une question ? » répond avec les mots de l’agent et montre l’endroit sur l’écran : 100 % local, sans IA, rien ne quitte le poste.
 - **Le support répond seul.** Chaque outil durable a sa fiche du support ; un assistant du support 100 % local, de la même famille que celui des agents, les rassemble pour la DSI avec le dossier de fabrication de chaque outil (règles, versions, exploitation, incidents) et se met à jour à chaque version.
+- **Rien n’est écrit sur le poste.** Un outil ne modifie, n’écrase ni ne supprime jamais un fichier du poste de l’agent : il ne crée que de nouveaux fichiers, à sa demande. Claude non plus : il fabrique dans son espace et livre des fichiers à télécharger. Les serveurs ne sont pas concernés.
+- **Une revue de sécurité quand elle est utile.** Pour un outil durable, Claude lit le code comme un attaquant (méthode adaptée de la commande `/security-review` de Claude Code), contre-examine chaque constat et ne garde que les failles sûres, corrigées avec un test. Le contrôle refuse le paquet tant que la revue ne porte pas sur la version livrée. Pas en voie courte : le socle de sûreté y suffit.
 - **Zéro régression.** Modifier, jamais réécrire : ce qui disparaît sans être annoncé est refusé ; sorties de référence, dates limites et barèmes datés sont vérifiés ; les données sont sauvegardées avant chaque mise à jour et le retour arrière les remet.
 - **La méthode suit le risque, pas la durée.** Un curseur à quatre niveaux : jetable, partagé, durable, avis d’abord.
 - **L’entretien suit ce que coûte une panne.** Trois classes d’outils, un mode dégradé pour les outils essentiels, une journée d’entretien par an.

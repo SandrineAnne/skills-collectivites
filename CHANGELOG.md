@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 0.5.0 — rien n’est écrit sur le poste, revue de sécurité
+
+**Un outil ne touche jamais aux fichiers de l’agent, et un outil durable passe une revue de sécurité.**
+- **Règle 15 : rien n’est écrit dans les fichiers du poste.** Un outil ne modifie, n’écrase, ne déplace ni ne supprime jamais un fichier du poste ; il ne crée que de nouveaux fichiers à la demande (téléchargement ; programme installé : création exclusive à l’endroit choisi, exemple `nouveau_fichier` dans le socle technique). `fabriquer.py` le bloque même en brouillon, sans exemption « nosec » : écriture directe depuis le navigateur pour tous les formats ; en format C, écriture, ajout, suppression, déplacement ou copie en Python, PowerShell, commandes Windows et Node. Les serveurs ne sont pas concernés (données d’une application, scripts d’installation).
+- **Claude n’écrit jamais sur le poste** pendant la fabrication : il travaille dans son espace et livre des fichiers à télécharger.
+- **Revue de sécurité des outils durables** (`references/revue-securite.md`), adaptée de la commande `/security-review` de Claude Code : entrées, comptes et droits, secrets, exécution de code, données, règles de la méthode contournées ; contre-examen de chaque constat, seules les failles sûres (8/10 au moins) de gravité élevée ou moyenne sont gardées ; chaque constat est corrigé avec un test qui rejoue l’attaque, ou noté en exception. Gabarit `docs/revue-securite.md` ; `fabriquer.py` refuse le paquet tant que la revue manque, porte sur une autre version ou garde un constat ouvert (simple rappel en brouillon) ; une ligne dans le dossier de transmission. Non exigée en voie courte ni pour Grist.
+- **Entretien** : chaque correction ou évolution d’un outil durable passe par la revue des changements ; `remettre_a_niveau.py` pose le gabarit dans les outils qui ne l’ont pas.
+- Page d’accueil renommée « Fabriquer et maintenir ses outils maison » ; nouvelles affiches.
+
 ## 0.4.0 — deux assistants, une même famille
 
 **L’agent et le support reconnaissent les mêmes assistants**, chacun avec ses réponses.

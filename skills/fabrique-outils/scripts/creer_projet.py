@@ -62,7 +62,7 @@ AIDE_TESTS = ('Un test au moins par règle de gestion, sur des exemples inventé
               'Le nom de la règle (RG-01…) figure dans le test. Un défaut corrigé = un test ajouté.\n')
 PROCHAINES_ETAPES_PARTAGE = """Prochaines étapes :
   1. Écrire les cinq lignes de SPEC.md avec l'agent, puis construire l'outil (un seul fichier HTML, bibliothèques embarquées).
-  2. Lancer : python3 build/fabriquer.py     (socle de sûreté : secrets, appels externes, code dangereux ; le reste est une recommandation)
+  2. Lancer : python3 build/fabriquer.py     (socle de sûreté : secrets, appels externes, code dangereux, écriture sur le poste ; le reste est une recommandation)
   3. Si d'autres veulent l'installer ou le reprendre : passer en « Niveau : durable » dans README.md, la skill complète le dossier."""
 PROCHAINES_ETAPES = """Prochaines étapes :
   1. Remplir SPEC.md avec la cellule opérationnelle, puis la faire valider (jalon 1).

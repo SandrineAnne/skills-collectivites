@@ -69,6 +69,14 @@ def lire(p: pathlib.Path) -> str:
     return p.read_text(encoding='utf-8')
 
 
+def revoir(projet: pathlib.Path, version: str, depuis: str) -> None:
+    """Simule la revue de sécurité des changements d'une nouvelle version (references/revue-securite.md de la fabrique)."""
+    revue = projet / 'docs' / 'revue-securite.md'
+    texte = re.sub(r'(?m)^- Version revue : .*$', f'- Version revue : {version}', lire(revue))
+    texte = re.sub(r'(?m)^- Périmètre : .*$', f'- Périmètre : changements depuis la version {depuis}', texte)
+    revue.write_text(texte, encoding='utf-8')
+
+
 def trouver_fabrique(option: str | None) -> pathlib.Path:
     for candidat in ([pathlib.Path(option)] if option else [
             pathlib.Path(os.environ.get('FABRIQUE_OUTILS', '/nonexistent')), ICI.parent.parent / 'fabrique-outils',
@@ -124,11 +132,16 @@ def essais_version(banc: Banc) -> None:
     verifier(re.search(r'(?m)^## \[0\.1\.1\] — 2026-11-13\n### Corrigé\n- Libellé du total corrigé', changelog) is not None
              and changelog.index('[0.1.1]') < changelog.index('[0.1.0]'), 'entrée « Corrigé » ajoutée en tête du CHANGELOG')
     r = banc.fabriquer(p)
-    verifier(r.returncode == 0, 'après la correction, fabriquer.py accepte le projet (versions alignées partout)', r.stdout)
+    verifier(r.returncode == 1 and 'Revue de sécurité faite pour la version 0.1.0, pas pour 0.1.1' in r.stdout,
+             'nouvelle version : le contrôle demande la revue de sécurité des changements', r.stdout)
+    revoir(p, '0.1.1', '0.1.0')
+    r = banc.fabriquer(p)
+    verifier(r.returncode == 0, 'après la correction et sa revue, fabriquer.py accepte le projet (versions alignées partout)', r.stdout)
     r = lancer(script, str(p), 'evolution', 'Export des totaux', '--date', DATE)
     verifier(lire(p / 'VERSION').strip() == '0.2.0' and re.search(r'(?m)^# SPEC.*v0\.2', lire(p / 'SPEC.md')) is not None,
              'évolution : 0.1.1 → 0.2.0, numéro de la SPEC suivi', r.stdout)
-    verifier(banc.fabriquer(p).returncode == 0, 'après l\'évolution, fabriquer.py accepte toujours le projet')
+    revoir(p, '0.2.0', '0.1.1')
+    verifier(banc.fabriquer(p).returncode == 0, 'après l\'évolution et sa revue, fabriquer.py accepte toujours le projet')
     r = lancer(script, str(p), 'majeure', 'Nouveau format de sauvegarde', '--date', DATE)
     verifier(lire(p / 'VERSION').strip() == '1.0.0' and '### Modifié' in lire(p / 'CHANGELOG.md'), 'majeure : 0.2.0 → 1.0.0, rubrique « Modifié »')
     readme = lire(p / 'README.md').replace('Version : 1.0.0', 'Version : 9.9.9')
