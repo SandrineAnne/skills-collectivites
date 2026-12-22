@@ -18,6 +18,7 @@ Ouvrez un ticket « Problème » avec ce qui s’est passé, ce que vous attendi
    python3 skills/fabrique-outils/scripts/autotest_fabrique.py
    python3 skills/fabrique-outils/scripts/autotest_surete.py
    python3 skills/entretien-outils/scripts/autotest_entretien.py
+   ruff check .        # règles du code Python, voir ruff.toml
    ```
 3. Une règle ajoutée a son essai. Un contournement du contrôle devient une ligne de `autotest_surete.py`. Une règle qui ralentirait l’agent qui crée doit être appliquée par Claude, ou n’être exigée qu’à l’installation : c’est la règle d’or des skills.
 4. Rien de propre à votre organisation dans les fichiers communs : cela va dans `environnement-collectivite.md`.

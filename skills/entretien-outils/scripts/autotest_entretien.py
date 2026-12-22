@@ -357,14 +357,18 @@ def essais_support(banc: Banc, tmp: pathlib.Path) -> None:
 
 def essais_fiche_claude(banc: Banc, tmp: pathlib.Path) -> None:
     print('\n— Cas d\'essai de la skill à rejouer (fiche_essais_claude.py)')
+    if not (banc.fabrique / 'evals' / 'evals.json').exists():
+        print('  ⚠ NON TESTÉ : pas de cas d\'essai dans cette copie de la skill (le dossier evals/ ne fait pas partie du paquet installé)')
+        return
     script = ICI / 'fiche_essais_claude.py'
     premiere = tmp / 'passages' / 'premiere.md'
     r = lancer(script, str(banc.fabrique), '--modele', 'Claude essai', '--sortie', str(premiere), '--date', DATE)
     texte = lire(premiere)
     verifier(r.returncode == 0 and '### Cas 1' in texte and 'Attendu :' in texte and 'Claude essai' in texte, 'fiche écrite : un bloc par cas, attendu et cases à cocher', r.stdout + r.stderr)
-    premiere.write_text(texte.replace('- [ ] conforme', '- [x] conforme', 1), encoding='utf-8')
+    premiere.write_text(texte.replace('- [ ] conforme', '- [x] conforme', 1) + '\n### Cas — sans numéro\n- [x] écart\n', encoding='utf-8')   # titre sans numéro
     r = lancer(script, str(banc.fabrique), '--precedente', str(premiere), '--date', DATE)
-    verifier('Passage précédent : conforme' in r.stdout, 'le passage précédent est rappelé pour chaque cas')
+    verifier(r.returncode == 0 and 'Passage précédent : conforme' in r.stdout,
+             'le passage précédent est rappelé pour chaque cas, même si un titre a perdu son numéro', r.stdout + r.stderr)
 
 
 def essais_module_et_baremes(banc: Banc, tmp: pathlib.Path) -> None:

@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 0.5.1 — relecture du code
+
+**Relecture complète avec les outils d'analyse des développeurs** (ruff, bandit, mypy, vulture, radon, ESLint), puis à la main. Aucune règle nouvelle pour les outils déjà fabriqués, sauf les écritures sur le poste qui échappaient au contrôle.
+- **Règle 15, trous comblés** : en format C, le contrôle refuse aussi une archive ouverte en écriture ou en ajout (`ZipFile`, `tarfile`), une base SQLite, `shelve` ou `dbm` enregistrée dans un fichier (en mémoire ou en lecture seule, elle passe), `os.open` en écriture sans création exclusive, les exports PowerShell (`Export-Csv`, `Export-Clixml`, `Tee-Object`, `Start-Transcript`, `New-Item -Force`) et, en Node, `createWriteStream` et `fs.open` en écriture.
+- **Revue de sécurité plus fiable** : le statut d'un constat est lu dans la dernière case (une barre « | » dans le texte ne le décale plus) ; une exception « RS-01 » n'est plus couverte par la ligne de « RS-010 » ; une faille de gravité élevée laissée en exception sans l'équipe cybersécurité donne une alerte ; le dossier de transmission dit « non exigée pour Grist ». Contrôle découpé en fonctions courtes.
+- **Contrôle `fabriquer.py` 1.5** (le numéro aurait dû changer dès la 0.5.0) : la revue des outils (`veille_outils.py`) signale à planifier les outils qui embarquent un contrôle plus ancien, sans la règle 15 ni la revue de sécurité.
+- **Entretien** : `fiche_essais_claude.py` ne s'arrête plus sur un titre « ### Cas » sans numéro ; `autotest_entretien.py` passe aussi depuis la skill installée, qui n'a pas les cas d'essai (`evals/`).
+- **Code** : règles `ruff.toml` vérifiées par l'intégration continue ; actions GitHub épinglées par empreinte, Playwright et ansible-core par version ; module de prise en main 1.3.2 (écriture JavaScript allégée, sans changement de comportement) ; affiches du dépôt allégées de 1,4 Mo à 0,4 Mo, sans perte visible.
+
 ## 0.5.0 — rien n’est écrit sur le poste, revue de sécurité
 
 **Un outil ne touche jamais aux fichiers de l’agent, et un outil durable passe une revue de sécurité.**

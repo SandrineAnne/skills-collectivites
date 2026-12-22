@@ -1,0 +1,14 @@
+# Règles du code Python des deux skills : `ruff check .` (essayé à chaque modification, voir .github/workflows/essais.yml).
+target-version = "py310"
+line-length = 160
+
+[lint]
+select = [
+    "E4", "E7", "E9", "F", "W",   # erreurs et avertissements de base
+    "B", "UP", "SIM", "I",         # pièges courants, syntaxe à jour, simplifications, ordre des imports
+    "S",                           # sûreté (bandit)
+    "EXE", "ISC004", "PLW1510", "RUF100",
+]
+# assert sert aux bancs d'essai ; un « si … sinon » sur plusieurs lignes reste plus lisible qu'une longue condition sur une ligne ;
+# les sous-processus sont lancés avec une liste d'arguments, jamais par le shell.
+ignore = ["S101", "S603", "S607", "SIM108"]

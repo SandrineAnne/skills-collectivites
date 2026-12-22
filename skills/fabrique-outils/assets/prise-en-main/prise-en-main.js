@@ -22,13 +22,13 @@
 (function (global) {
   'use strict';
 
-  const MODULE = '1.3.1';
+  const MODULE = '1.3.2';
   let C = null;                                   // configuration fournie par l'application
   const T = { i: 0, etapes: [], couche: null, raf: 0, retour: null, apres: null, perso: false };
 
   /* ---------- petits outils ---------- */
-  const lsGet = k => { try { return global.localStorage.getItem(k); } catch (e) { return null; } };
-  const lsSet = (k, v) => { try { global.localStorage.setItem(k, String(v)); } catch (e) { /* navigation privée */ } };
+  const lsGet = k => { try { return global.localStorage.getItem(k); } catch { return null; } };
+  const lsSet = (k, v) => { try { global.localStorage.setItem(k, String(v)); } catch { /* navigation privée */ } };
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const attendre = ms => new Promise(r => setTimeout(r, ms));
   // Durcissement : la configuration vient du développeur, jamais d'un utilisateur ; on échappe tout de même les textes simples
@@ -41,11 +41,11 @@
   const cleVuAncienne = () => C.appli + '-pem-v' + majeure(C.version);   // modules 1.0 à 1.2 : outil déjà ouvert
   /* Le navigateur peut-il retenir quelque chose ? (stratégie de poste, navigation privée stricte : parfois non) */
   function memoireDisponible() {
-    try { const k = '__pem_essai'; global.localStorage.setItem(k, '1'); global.localStorage.removeItem(k); return true; } catch (e) { return false; }
+    try { const k = '__pem_essai'; global.localStorage.setItem(k, '1'); global.localStorage.removeItem(k); return true; } catch { return false; }
   }
   const cleVersion = () => C.appli + '-pem-version';
   /* « import » vise [data-tuto="import"] ; un sélecteur CSS (#, ., [) est accepté tel quel */
-  const selecteur = c => (/^[#.\[]/.test(c) ? c : '[data-tuto="' + c + '"]');
+  const selecteur = c => (/^[#.[]/.test(c) ? c : '[data-tuto="' + c + '"]');
   function visible(c) {
     for (const e of document.querySelectorAll(selecteur(c))) {
       const r = e.getBoundingClientRect();
@@ -177,7 +177,7 @@
   }
   async function afficher(sens) {
     const s = T.etapes[T.i]; if (!s) return fermerVisite();
-    if (typeof s.avant === 'function') { try { await s.avant(); } catch (e) { /* l'étape reste lisible */ } await attendre(80); }
+    if (typeof s.avant === 'function') { try { await s.avant(); } catch { /* l'étape reste lisible */ } await attendre(80); }
     if (!T.couche) return;
     const cible = s.cible ? visible(s.cible) : null;
     if (s.cible && !cible) {                       // toujours masqué : on passe à l'étape suivante
@@ -254,7 +254,7 @@
     global.removeEventListener('resize', placer); document.removeEventListener('scroll', placer, true);
     document.removeEventListener('keydown', clavier, true);
     const apres = T.apres, perso = T.perso; T.apres = null; T.perso = false;
-    if (!perso && typeof C.surFin === 'function') { try { C.surFin(); } catch (e) { /* remise en état facultative */ } }
+    if (!perso && typeof C.surFin === 'function') { try { C.surFin(); } catch { /* remise en état facultative */ } }
     if (apres && !silencieux) { apres(); return; }
     if (!silencieux && T.retour) T.retour.focus({ preventScroll: true });
   }
@@ -313,7 +313,7 @@
     const st = document.createElement('style'); st.textContent = '@page{size:A4 portrait;margin:14mm 15mm}'; document.head.appendChild(st);
     const fin = () => { document.body.classList.remove('pem-impression'); st.remove(); ds.forEach((d, k) => { d.open = ouverts[k]; }); global.removeEventListener('afterprint', fin); };
     global.addEventListener('afterprint', fin);
-    try { global.print(); } catch (e) { /* impression indisponible */ }
+    try { global.print(); } catch { /* impression indisponible */ }
     setTimeout(() => { if (!global.matchMedia('print').matches) fin(); }, 1500);
   }
 
@@ -629,7 +629,7 @@
   function copier(t) {                              // sans réseau ; repli pour les navigateurs anciens
     const z = document.createElement('textarea'); z.value = t; z.setAttribute('readonly', '');
     z.style.position = 'fixed'; z.style.opacity = '0'; document.body.appendChild(z); z.select();
-    let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; }
     z.remove();
     if (!ok && global.navigator.clipboard) { global.navigator.clipboard.writeText(t).catch(() => {}); ok = true; }
     A.saisie.focus();

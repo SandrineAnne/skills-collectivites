@@ -261,8 +261,8 @@ def essais_tests(banc: Banc) -> None:
     banc.refuse('un dossier tests/ sans test exécutable est refusé',
                 lambda q: ((q / 'tests' / 'test_regles.py').unlink(), ecrire('tests/donnees.json', '{"RG-01": 1, "RG-02": 2}')(q)),
                 'Aucun test exécutable')
-    banc.refuse('--sans-tests est refusé pour une livraison', lambda q: None, 'exige des tests', options=('--sans-tests',))
-    banc.accepte('--sans-tests est accepté en brouillon, et signalé', lambda q: None, 'Tests non exécutés',
+    banc.refuse('--sans-tests est refusé pour une livraison', lambda _: None, 'exige des tests', options=('--sans-tests',))
+    banc.accepte('--sans-tests est accepté en brouillon, et signalé', lambda _: None, 'Tests non exécutés',
                  options=('--sans-tests', '--brouillon'))
     banc.accepte('une commande de test déclarée dans build/controles.json est utilisée',
                  ecrire('build/controles.json', '{"tests": [["' + sys.executable.replace('\\', '/') + '", "-c", "print(42)"]]}'),
@@ -411,8 +411,8 @@ def essais_suivi(banc: Banc, chemin_vide: dict) -> None:
     banc.accepte('la même fiche avec une date d\'information ne déclenche plus l\'alerte', fiche_partage('oui', '12/11/2026'),
                  'cellule opérationnelle a été informée', absent='vélo électrique')
     banc.accepte('un « non » raisonné est accepté sans alerte', fiche_partage('non', 'non, outil propre à notre métier'), absent='vélo électrique')
-    banc.accepte('sans outil d\'analyse, le contrôle passe et dit ce qui n\'a pas été testé', lambda q: None, 'non testé', env=chemin_vide)
-    banc.refuse('avec --exiger-analyses, un outil d\'analyse absent est refusé', lambda q: None, 'Analyse exigée',
+    banc.accepte('sans outil d\'analyse, le contrôle passe et dit ce qui n\'a pas été testé', lambda _: None, 'non testé', env=chemin_vide)
+    banc.refuse('avec --exiger-analyses, un outil d\'analyse absent est refusé', lambda _: None, 'Analyse exigée',
                 options=('--exiger-analyses',), env=chemin_vide)
 
     def poser_module(projet: pathlib.Path) -> None:
@@ -686,8 +686,8 @@ def essais_assistant_support(banc: Banc) -> None:
                             (q / 'docs' / 'support.md').write_text(lire(q / 'docs' / 'support.md') + '\n### Colonnes absentes\n- Versions : depuis 0.1\n'
                                                                    '- Messages : E-IMPORT-01\n- Faire : renvoyer le modèle de fichier\n', encoding='utf-8')),
                  'messages d\'erreur couverts')
-    banc.refuse('une réponse du support sans « Faire » est refusée', substituer('docs/support.md', r'(?m)^- Faire : .*\n', '', ), 'Faire')
-    projet = banc.accepte('la fiche du support est rassemblée dans build/support.json', lambda q: None)
+    banc.refuse('une réponse du support sans « Faire » est refusée', substituer('docs/support.md', r'(?m)^- Faire : .*\n', ''), 'Faire')
+    projet = banc.accepte('la fiche du support est rassemblée dans build/support.json', lambda _: None)
     donnees = json.loads(lire(projet / 'build' / 'support.json'))
     verifier(donnees['version'] == '0.1.0' and len(donnees['entrees']) >= 5 and 'depuis' in donnees['entrees'][0],
              'build/support.json : version, réponses et versions concernées', json.dumps(donnees, ensure_ascii=False)[:800])
@@ -696,7 +696,7 @@ def essais_assistant_support(banc: Banc) -> None:
 
 def essais_revue_securite(banc: Banc) -> None:
     print('\n— Revue de sécurité (outil durable)')
-    projet = banc.accepte('une revue de la version livrée, sans constat, est acceptée', lambda p: None, 'Revue de sécurité de la version 0.1.0')
+    projet = banc.accepte('une revue de la version livrée, sans constat, est acceptée', lambda _: None, 'Revue de sécurité de la version 0.1.0')
     verifier('- Revue de sécurité : version 0.1.0 · 0 constat(s) · aucun constat retenu' in lire(projet / 'dist' / 'dossier-transmission.md'),
              'le dossier de transmission résume la revue en une ligne')
     banc.refuse('sans revue de sécurité, un outil durable n\'est pas livrable',
@@ -713,6 +713,20 @@ def essais_revue_securite(banc: Banc) -> None:
                 ecrire('docs/revue-securite.md', REVUE + CONSTAT.format(statut='exception (docs/derogations.md)')), 'absent de docs/derogations.md')
     banc.accepte('un constat corrigé avec son test est accepté',
                  ecrire('docs/revue-securite.md', REVUE + CONSTAT.format(statut='corrigé en 0.1.0 (test : tests/test_regles.py)')), 'aucun ouvert')
+    derogation = lambda numero, decideur='Équipe cybersécurité': ecrire(  # noqa: E731
+        'docs/derogations.md', lire(banc.base / 'docs' / 'derogations.md').rstrip('\n') +
+        f'\n| {numero} (revue de sécurité) | Filtrage au frontal | Correction prévue en 0.2.0 | {decideur} | 2026-11-13 | 2027-03-31 | non |\n')
+    exception = REVUE + CONSTAT.format(statut='exception (docs/derogations.md)')
+    banc.refuse('l\'exception d\'un autre constat (RS-010) ne couvre pas RS-01',
+                lambda p: (ecrire('docs/revue-securite.md', exception)(p), derogation('RS-010')(p)), 'absent de docs/derogations.md')
+    banc.accepte('une faille élevée en exception décidée par la cybersécurité est acceptée',
+                 lambda p: (ecrire('docs/revue-securite.md', exception)(p), derogation('RS-01')(p)), 'aucun ouvert', absent='en décider')
+    banc.accepte('une faille élevée en exception sans la cybersécurité donne une alerte',
+                 lambda p: (ecrire('docs/revue-securite.md', exception)(p), derogation('RS-01', 'Responsable de la cellule')(p)),
+                 'équipe cybersécurité d\'en décider')
+    banc.accepte('une barre dans le texte d\'un constat ne décale pas son statut',
+                 ecrire('docs/revue-securite.md', REVUE + CONSTAT.format(statut='corrigé en 0.1.0 (test : tests/test_regles.py)')
+                        .replace('Le dossier est lu', 'Le dossier | la pièce est lu')), 'aucun ouvert')
     banc.accepte('un constat corrigé sans test cité donne une alerte',
                  ecrire('docs/revue-securite.md', REVUE + CONSTAT.format(statut='corrigé en 0.1.0')), 'sans test cité')
 
@@ -750,6 +764,15 @@ def essais_format_c(tmp: pathlib.Path) -> None:
                 'sans exemption')
     banc.refuse('format C : un script PowerShell qui supprime des fichiers est refusé',
                 ecrire('src/nettoyer.ps1', 'Remove-Item -Path $env:USERPROFILE\\Documents\\x.txt\n'), 'règle 15')
+    banc.refuse('format C : une archive ouverte en écriture est refusée',
+                ecrire('src/coeur/sortie.py', 'import zipfile\n\n\ndef f(chemin):\n    with zipfile.ZipFile(chemin, "w") as z:\n        z.writestr("a", "b")\n'),
+                'archive ouverte en écriture')
+    banc.refuse('format C : une base SQLite enregistrée sur le poste est refusée',
+                ecrire('src/coeur/sortie.py', 'import sqlite3\n\n\ndef f(chemin):\n    return sqlite3.connect(chemin)\n'), 'base de données enregistrée')
+    banc.refuse('format C : un export CSV par PowerShell est refusé', ecrire('src/exporter.ps1', 'Get-Process | Export-Csv -Path sortie.csv\n'), 'règle 15')
+    banc.accepte('format C : une base SQLite en mémoire ou lue seulement est acceptée',
+                 ecrire('src/coeur/sortie.py', 'import sqlite3\n\n\ndef f(chemin):\n    return sqlite3.connect(":memory:"), '
+                        'sqlite3.connect(f"file:{chemin}?mode=ro", uri=True)\n'), absent='Fichiers du poste —')
     banc.accepte('format C : créer un nouveau fichier (« x ») et lire un fichier sont acceptés',
                  ecrire('src/coeur/sortie.py', 'def f(entree, sortie, t):\n    with open(entree, encoding="utf-8") as flux:\n        lu = flux.read()\n'
                                                '    with open(sortie, "xb") as flux:\n        flux.write(t)\n    return lu\n'),
