@@ -6,7 +6,7 @@ Tout ce qui suit est décidé et appliqué par Claude : l'agent n'a pas à le co
 
 ## 1. Structure du projet
 
-Dans Cowork, un sous-dossier par application dans le dossier de travail :
+Dans l'espace de travail de Claude (jamais dans un dossier du poste de l'agent), un sous-dossier par application :
 
 ```
 <nom-appli>/
@@ -49,6 +49,7 @@ Dans Cowork, un sous-dossier par application dans le dossier de travail :
   - XML lu sans entités externes (`defusedxml` en Python) ; requêtes SQL toujours paramétrées ; jamais de commande système construite avec une valeur saisie.
   - Rien d'importé (Excel, CSV, XML, saisie) n'est inséré tel quel dans une page : texte inséré avec `textContent`, jamais `innerHTML`.
   - **Exports tableur :** toute cellule qui commence par `=`, `+`, `-` ou `@` est neutralisée (apostrophe ou espace devant) pour éviter l'exécution de formules.
+- **Fichiers du poste : jamais modifiés.** Un outil ne modifie, n'écrase, ne déplace ni ne supprime aucun fichier du poste de l'agent ; il lit au besoin un fichier que l'agent lui donne, et ses résultats vont toujours dans un **nouveau** fichier. Navigateur (formats A et B) : seulement le téléchargement (lien avec `download`), jamais l'écriture directe (`showSaveFilePicker`, `showDirectoryPicker`, `createWritable`, `removeEntry`, ActiveX). Format C : un nouveau fichier ouvert avec `open(chemin, 'x')` à l'endroit choisi par l'agent, avec un autre nom si le fichier existe déjà ; jamais `'w'`, `'a'`, `write_text`, suppression, déplacement ni renommage. Paramètres et journal : affichés dans l'outil et exportables à la demande, pas écrits sur le poste. `fabriquer.py` le bloque, même en brouillon, **sans exemption « nosec »**. Les serveurs ne sont pas concernés (données de l'application, scripts d'installation dans `deploy/`).
 - **Réseau :** interne par défaut ; frontal HTTPS du serveur, conteneur jamais joignable en direct (valeurs concrètes : `environnement-collectivite.md`). Ouverture à l'extérieur : `ouverture-externe.md`.
 - **Appels sortants :** aucun, hors la liste de `reseau-autorise.txt`. Jamais d'appel à l'API Anthropic (règle par défaut, à adapter dans `environnement-collectivite.md`).
 - **Composants maintenus :** chaque composant (langage, bibliothèque, image, base) figure dans `docs/composants.md` avec sa **date de fin de support, vérifiée au jalon 3 sur le site de l'éditeur**. Un composant déjà sans support n'est pas livré ; un support qui se termine dans moins de 6 mois est signalé à la livraison. Cette règle complète la grille de vigilance sans en modifier le contenu.
@@ -129,6 +130,28 @@ Principes, valables quel que soit le serveur ; les valeurs concrètes de votre c
 - déploiement par `playbook_deploy.yaml` (Semaphore), contrôle par `playbook_check.yaml`, sur un serveur Podman ou Docker (variable `moteur`).
 
 ### C. Bureau (MSI)
+
+- **Jamais d'écriture dans un fichier existant du poste** (règle 15). Le résultat va dans un nouveau fichier, à l'endroit choisi par l'agent :
+
+```python
+def nouveau_fichier(dossier: Path, nom: str) -> tuple[Path, BinaryIO]:
+    """Ouvre « rapport.docx », ou « rapport (2).docx » s'il existe déjà : un fichier existant n'est jamais écrasé."""
+    base, ext = Path(nom).stem, Path(nom).suffix
+    for n in range(1, 1000):
+        chemin = dossier / (nom if n == 1 else f'{base} ({n}){ext}')
+        try:
+            return chemin, chemin.open('xb')      # création exclusive : échoue si le fichier existe
+        except FileExistsError:
+            continue
+    raise FileExistsError(nom)
+
+
+chemin, flux = nouveau_fichier(dossier_choisi, 'rapport.docx')
+with flux:
+    document.save(flux)                           # la bibliothèque écrit dans le fichier neuf, jamais dans un existant
+```
+
+  Les bibliothèques qui enregistrent elles-mêmes (`doc.save`, `to_excel`…) reçoivent ainsi un fichier neuf déjà ouvert, jamais un chemin. Les scripts de construction du MSI vont dans `deploy/` ou `build/`.
 
 - Exécutable, signature, antivirus : voir `environnement-collectivite.md`, section « Postes Windows » (jamais PS2EXE).
 - Dépendances optionnelles (OCR, modèle de langue) détectées au démarrage ; si elles manquent, message clair et mode dégradé annoncé, jamais silencieux.

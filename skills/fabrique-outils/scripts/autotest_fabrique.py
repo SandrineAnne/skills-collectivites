@@ -73,6 +73,22 @@ Version documentée : 0.1.0
 '''
 
 
+REVUE = """# Revue de sécurité — demo
+
+- Version revue : 0.1.0
+- Date : 13/11/2026
+- Périmètre : tout le code
+- Revue faite par : Claude, deux passes
+- Résultat : aucun constat retenu
+
+## Constats
+
+| N° | Fichier:ligne | Gravité | Catégorie | Ce qui ne va pas | Scénario d'exploitation | Correction | Statut |
+|---|---|---|---|---|---|---|---|
+"""
+CONSTAT = "| RS-01 | src/coeur/regles.py:3 | Élevée | droits | Le dossier est lu sans vérifier le service | Un agent lit le dossier d'un autre service | Vérifier le service sur le serveur | {statut} |\n"
+
+
 # ---------------------------------------------------------------- outils du test
 def run(script: str, *args: str, env: dict | None = None) -> subprocess.CompletedProcess:
     environnement = {**os.environ, 'PYTHONIOENCODING': 'utf-8', **(env or {})}
@@ -139,6 +155,8 @@ def completer(projet: pathlib.Path) -> None:
     ecrire('tests/test_regles.py', TEST_CORRECT)(projet)
     ecrire('docs/composants.md', COMPOSANTS)(projet)
     ecrire('src/accueil.html', page())(projet)
+    if (projet / 'docs' / 'revue-securite.md').exists():
+        ecrire('docs/revue-securite.md', REVUE)(projet)
 
 
 class Banc:
@@ -285,6 +303,21 @@ def essais_code(banc: Banc) -> None:
                  ecrire('src/page.js', 'function f(el, t) { el.innerHTML = t; }\n'), 'innerHTML')
     banc.accepte('le stockage du navigateur donne un rappel sur les données de personnes',
                  ecrire('src/page.js', 'function f(v) { localStorage.setItem("k", v); }\n'), 'Stockage du navigateur')
+    print('\n— Fichiers du poste : jamais modifiés (règle 15)')
+    banc.refuse('écrire directement dans un fichier du poste depuis le navigateur est refusé',
+                ecrire('src/page.js', 'async function f(t) { const h = await window.showSaveFilePicker(); }\n'), 'Fichiers du poste')
+    banc.refuse('modifier un fichier du poste (createWritable) est refusé',
+                ecrire('src/page.js', 'async function f(h, t) { const w = await h.createWritable(); await w.write(t); }\n'), 'règle 15')
+    banc.refuse('« nosec » ne lève pas l\'interdiction d\'écrire sur le poste',
+                ecrire('src/page.js', 'async function f() { return window.showDirectoryPicker(); } // nosec : choix du dossier\n'), 'sans exemption')
+    banc.refuse('ActiveX (accès aux fichiers du poste) est refusé',
+                ecrire('src/vieux.html', '<script>var fso = new ActiveXObject("Scripting.FileSystemObject");</script>\n'), 'ActiveX')
+    banc.accepte('un téléchargement proposé à l\'agent est accepté',
+                 ecrire('src/page.js', 'function f(t) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t]));'
+                                       ' a.download = "export.csv"; a.click(); }\n'), 'Aucune écriture dans les fichiers du poste', absent='Fichiers du poste —')
+    banc.accepte('une application sur serveur (format B) écrit ses données sur le serveur : accepté',
+                 ecrire('src/coeur/stock.py', 'def f(chemin, t):\n    with open(chemin, "w", encoding="utf-8") as flux:\n        flux.write(t)\n'),
+                 absent='Fichiers du poste —')
     if si_outil('node', 'syntaxe JavaScript'):
         banc.refuse('une erreur de syntaxe JavaScript est refusée', ecrire('src/casse.js', 'function f( {\n'), 'syntaxe JavaScript')
         banc.refuse('une erreur de syntaxe dans un <script> de page HTML est refusée',
@@ -661,6 +694,29 @@ def essais_assistant_support(banc: Banc) -> None:
     banc.accepte('un ancien module de prise en main est signalé', ecrire('src/prise-en-main.js', "const MODULE = '1.2.0';\n"), 'Module de prise en main 1.2.0')
 
 
+def essais_revue_securite(banc: Banc) -> None:
+    print('\n— Revue de sécurité (outil durable)')
+    projet = banc.accepte('une revue de la version livrée, sans constat, est acceptée', lambda p: None, 'Revue de sécurité de la version 0.1.0')
+    verifier('- Revue de sécurité : version 0.1.0 · 0 constat(s) · aucun constat retenu' in lire(projet / 'dist' / 'dossier-transmission.md'),
+             'le dossier de transmission résume la revue en une ligne')
+    banc.refuse('sans revue de sécurité, un outil durable n\'est pas livrable',
+                lambda p: (p / 'docs' / 'revue-securite.md').unlink(), 'Revue de sécurité absente')
+    banc.accepte('en brouillon, la revue absente n\'est qu\'un rappel',
+                 lambda p: (p / 'docs' / 'revue-securite.md').unlink(), 'Revue de sécurité absente', options=('--brouillon',))
+    banc.refuse('une revue laissée au modèle est refusée', ecrire('docs/revue-securite.md', REVUE.replace('- Résultat : aucun constat retenu',
+                '- Résultat : À COMPLÉTER')), 'Revue de sécurité à faire')
+    banc.refuse('une revue faite pour une autre version est refusée',
+                ecrire('docs/revue-securite.md', REVUE.replace('Version revue : 0.1.0', 'Version revue : 0.0.9')), 'pas pour 0.1.0')
+    banc.refuse('un constat encore ouvert bloque la livraison',
+                ecrire('docs/revue-securite.md', REVUE + CONSTAT.format(statut='ouvert')), 'encore ouvert')
+    banc.refuse('une exception non notée dans derogations.md est refusée',
+                ecrire('docs/revue-securite.md', REVUE + CONSTAT.format(statut='exception (docs/derogations.md)')), 'absent de docs/derogations.md')
+    banc.accepte('un constat corrigé avec son test est accepté',
+                 ecrire('docs/revue-securite.md', REVUE + CONSTAT.format(statut='corrigé en 0.1.0 (test : tests/test_regles.py)')), 'aucun ouvert')
+    banc.accepte('un constat corrigé sans test cité donne une alerte',
+                 ecrire('docs/revue-securite.md', REVUE + CONSTAT.format(statut='corrigé en 0.1.0')), 'sans test cité')
+
+
 def essais_format_a(tmp: pathlib.Path) -> None:
     print('\n— Format A')
     r = run('creer_projet.py', 'demo-a', '--format', 'A', '--dest', str(tmp))
@@ -669,6 +725,39 @@ def essais_format_a(tmp: pathlib.Path) -> None:
     completer(projet)
     r = fabriquer(projet)
     verifier(r.returncode == 0 and bool(list((projet / 'dist').glob('*.zip'))), 'projet A correct accepté et empaqueté', r.stdout + r.stderr)
+
+
+def essais_format_c(tmp: pathlib.Path) -> None:
+    print('\n— Format C (programme installé sur le poste) : rien n\'est écrit dans les fichiers du poste')
+    r = run('creer_projet.py', 'demo-c', '--format', 'C', '--dest', str(tmp))
+    projet = tmp / 'demo-c'
+    completer(projet)
+    r = fabriquer(projet, '--sans-paquet')
+    verifier(r.returncode == 0 and 'Python, PowerShell et Node' in r.stdout, 'projet C correct accepté, contrôle étendu à Python, PowerShell, Node',
+             r.stdout + r.stderr)
+    banc = Banc(pathlib.Path(shutil.copytree(projet, tmp / 'base-c', ignore=shutil.ignore_patterns('dist'))), tmp / 'travail-c')
+    banc.refuse('format C : ouvrir un fichier en écriture (« w ») est refusé',
+                ecrire('src/coeur/sortie.py', 'def f(chemin, t):\n    with open(chemin, "w", encoding="utf-8") as flux:\n        flux.write(t)\n'), 'règle 15')
+    banc.refuse('format C : ajouter à un fichier (« a ») est refusé',
+                ecrire('src/coeur/sortie.py', 'def f(chemin, t):\n    with open(chemin, mode="ab") as flux:\n        flux.write(t)\n'), 'règle 15')
+    banc.refuse('format C : write_text est refusé', ecrire('src/coeur/sortie.py', 'def f(chemin, t):\n    chemin.write_text(t)\n'), 'write_text')
+    banc.refuse('format C : supprimer un fichier est refusé',
+                ecrire('src/coeur/sortie.py', 'import os\n\n\ndef f(chemin):\n    os.remove(chemin)\n'), 'suppression')
+    banc.refuse('format C : déplacer un fichier est refusé',
+                ecrire('src/coeur/sortie.py', 'import shutil\n\n\ndef f(a, b):\n    shutil.move(a, b)\n'), 'déplacement')
+    banc.refuse('format C : « nosec » ne lève pas l\'interdiction',
+                ecrire('src/coeur/sortie.py', 'def f(chemin, t):\n    with open(chemin, "w") as flux:  # nosec : fichier temporaire\n        flux.write(t)\n'),
+                'sans exemption')
+    banc.refuse('format C : un script PowerShell qui supprime des fichiers est refusé',
+                ecrire('src/nettoyer.ps1', 'Remove-Item -Path $env:USERPROFILE\\Documents\\x.txt\n'), 'règle 15')
+    banc.accepte('format C : créer un nouveau fichier (« x ») et lire un fichier sont acceptés',
+                 ecrire('src/coeur/sortie.py', 'def f(entree, sortie, t):\n    with open(entree, encoding="utf-8") as flux:\n        lu = flux.read()\n'
+                                               '    with open(sortie, "xb") as flux:\n        flux.write(t)\n    return lu\n'),
+                 'Aucune écriture dans les fichiers du poste', absent='Fichiers du poste —')
+    banc.accepte('format C : un enregistrement par une bibliothèque donne une alerte de vérification',
+                 ecrire('src/coeur/sortie.py', 'def f(document, flux):\n    document.save(flux)\n'), 'enregistrement par une bibliothèque')
+    banc.accepte('format C : un script d\'installation dans deploy/ n\'est pas visé',
+                 ecrire('deploy/construire.ps1', 'Copy-Item dist\\outil.exe -Destination build\\msi\n'), absent='Fichiers du poste —')
 
 
 def essais_niveaux(tmp: pathlib.Path) -> None:
@@ -685,6 +774,8 @@ def essais_niveaux(tmp: pathlib.Path) -> None:
              and 'Où le trouver : à compléter' in lire(leger / 'dist' / 'fiche-registre.txt'), 'fiche du registre d\'un outil partagé : format et manques affichés')
     dossier = leger / 'dist' / 'dossier-transmission.md'
     verifier(dossier.exists() and 'Utilisable par des collègues' in lire(dossier), 'le dossier de transmission est écrit, avec son statut')
+    verifier('- Revue de sécurité : non exigée à ce niveau' in lire(dossier) and not (leger / 'docs' / 'revue-securite.md').exists(),
+             'voie courte : pas de revue de sécurité exigée ni de gabarit posé')
     banc = Banc(pathlib.Path(shutil.copytree(leger, tmp / 'base-leger', ignore=shutil.ignore_patterns('dist'))), tmp / 'travail-leger')
     banc.refuse('niveau partagé : un mot de passe en dur reste refusé', ecrire('src/page.js', 'const password = "abcdef123";\n'), 'écrit en dur')
     banc.refuse('niveau partagé : une bibliothèque chargée depuis un CDN reste refusée',
@@ -740,7 +831,9 @@ def main() -> int:
         essais_non_regression(banc)
         essais_dates(banc)
         essais_assistant_support(banc)
+        essais_revue_securite(banc)
         essais_format_a(tmp)
+        essais_format_c(tmp)
         essais_niveaux(tmp)
     if sautes:
         print(f'\n{len(sautes)} cas sauté(s) faute d\'outil : ' + ' ; '.join(sautes))

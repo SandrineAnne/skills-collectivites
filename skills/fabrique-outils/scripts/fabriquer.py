@@ -2,7 +2,7 @@
 
 Deux niveaux (ligne « Niveau : » du README) :
   partagé   un fichier HTML pour des collègues : seul le socle de sûreté est exigé (secrets, appels externes, code dangereux,
-            tests en échec s'il y en a) ; tout le reste est une recommandation ;
+            écriture dans les fichiers du poste, tests en échec s'il y en a) ; tout le reste est une recommandation ;
   durable   un outil destiné à être installé : socle complet, documentation, tests, composants.
 Le contrôle ne vous empêche jamais d'utiliser votre outil : il dit ce qu'il manque pour que la cellule puisse l'installer.
 
@@ -17,6 +17,8 @@ Ce que le script contrôle :
   3. chaque règle de gestion RG-xx de la SPEC a un test ET une mention dans le code ; SPEC validée ;
   4. **les tests sont exécutés et doivent passer** (pytest s'il est installé, sinon un lanceur intégré ; node pour les tests JavaScript) ;
   5. le code : syntaxe Python et JavaScript, motifs dangereux (eval, shell=True, SQL construit…), erreurs avalées en silence ;
+     **jamais d'écriture dans les fichiers du poste** (navigateur ; en format C aussi Python, PowerShell, Node), sans exemption ;
+     outil durable : **revue de sécurité** de la version livrée (docs/revue-securite.md), sans constat ouvert ;
   6. aucun secret en dur, aucun fichier .env dans le dossier ;
   7. aucun appel réseau sortant hors de la liste déclarée et motivée dans reseau-autorise.txt ;
   8. dépendances figées (requirements, package-lock, Dockerfile) ;
@@ -309,7 +311,7 @@ def ecarts_documents(ctx: Contexte, version: str) -> list[str]:
     cibles = [ctx.racine / 'README.md', *sorted((ctx.racine / 'docs').glob('*.md')), *sorted((ctx.racine / 'deploy').glob('*.md'))]
     for p in cibles:
         texte = ctx.texte(p)
-        if texte is None:
+        if texte is None or ctx.rel(p) == REVUE:          # la revue porte sa propre version, contrôlée à part
             continue
         m = RE_VERSION_DOC.search(texte)
         if not m:
@@ -560,6 +562,36 @@ MOTIFS_SHELL = [
     (re.compile(r'(?i)\b(?:Invoke-Expression|iex)\b'), 'Invoke-Expression : exécution de code à partir d\'un texte', True),
     (re.compile(r'(?<![\w.])eval\s+["\'$]'), 'eval : exécution de code à partir d\'un texte', True),
 ]
+# Règle 15 : rien n'est écrit dans les fichiers du poste. Toujours bloquant, même en brouillon, sans exemption « nosec ».
+# Le navigateur tourne sur le poste quel que soit le format ; Python, PowerShell et Node seulement en format C (le programme
+# installé sur le poste). Les serveurs ne sont pas concernés : une application du format B écrit ses données sur le serveur.
+CONSEIL_NAVIGATEUR = 'proposer un téléchargement (lien avec « download »), qui crée un nouveau fichier choisi par l\'agent'
+CONSEIL_PROGRAMME = 'créer un nouveau fichier avec open(chemin, \'x\') à l\'endroit choisi par l\'agent (socle technique, format C)'
+POSTE_NAVIGATEUR = [
+    (re.compile(r'\b(?:showSaveFilePicker|showDirectoryPicker)\b'), 'écriture directe dans un fichier ou un dossier du poste'),
+    (re.compile(r'\bcreateWritable\b|\bFileSystemWritableFileStream\b|\bremoveEntry\s*\('), 'modification ou suppression d\'un fichier du poste'),
+    (re.compile(r'\b(?:ActiveXObject|FileSystemObject|webkitRequestFileSystem)\b'), 'accès aux fichiers du poste par ActiveX ou FileSystemObject'),
+]
+POSTE_PYTHON = [
+    (re.compile(r'\bopen\((?:[^)\n]*?(?:,\s*|\bmode\s*=\s*))?["\'][rbtU]*[wa+][rbtxU+]*["\']'),
+     'fichier ouvert en écriture ou en ajout (« w », « a », « + ») : écraserait ou modifierait un fichier existant'),
+    (re.compile(r'\.(?:write_text|write_bytes|touch)\('), 'write_text, write_bytes ou touch : écraseraient ou modifieraient un fichier existant'),
+    (re.compile(r'\b(?:os\.(?:remove|unlink|rmdir|removedirs|rename|renames|replace|truncate)|'
+                r'shutil\.(?:rmtree|move|copy|copy2|copyfile|copytree)|send2trash(?:\.send2trash)?)\('),
+     'suppression, déplacement, renommage ou copie de fichiers'),
+    (re.compile(r'\.(?:unlink|rmdir)\('), 'suppression de fichier ou de dossier'),
+]
+POSTE_SCRIPT = [
+    (re.compile(r'(?i)\b(?:Set-Content|Add-Content|Out-File|Clear-Content|Remove-Item|Move-Item|Rename-Item|Copy-Item)\b'
+                r'|\[(?:System\.)?IO\.File\]::(?:Write|Append|Delete|Move|Copy|Replace)'), 'écriture, suppression ou déplacement de fichiers'),
+    (re.compile(r'(?im)^\s*@?\s*(?:del|erase|move|ren|rename|rd|rmdir|copy|xcopy|robocopy)\b'), 'commande qui supprime, déplace ou copie des fichiers'),
+]
+POSTE_NODE = [
+    (re.compile(r'\bfs(?:\.promises)?\.(?:writeFile|appendFile|unlink|rm|rmdir|rename|copyFile|cp|truncate)(?:Sync)?\('),
+     'écriture, suppression ou déplacement de fichiers'),
+]
+RE_ENREGISTREMENT_BIBLIOTHEQUE = re.compile(r'\.(?:save|to_csv|to_excel|to_json|to_parquet|savefig)\(')
+DOSSIERS_INSTALLATION = {'deploy'}                        # construction et installation : écrivent sur la machine qui installe
 EXT_PYTHON = {'.py', '.pyw'}
 EXT_WEB = {'.js', '.mjs', '.cjs', '.ts', '.jsx', '.tsx', '.html', '.htm', '.xhtml', '.vue', '.svelte', '.svg'}
 EXT_PHP = {'.php', '.phtml'}
@@ -653,6 +685,47 @@ def compter(ctx: Contexte, motif: re.Pattern) -> dict[str, int]:
     return comptes
 
 
+def _ecritures_dans_le_fichier(ctx: Contexte, p: Chemin, motifs: list, conseil: str) -> tuple[int, bool]:
+    """Erreurs trouvées dans un fichier, et vrai si une ligne très longue (bibliothèque embarquée) en contient."""
+    erreurs, embarquee = 0, False
+    bibliotheques = ctx.format == 'C' and p.suffix.lower() in EXT_PYTHON
+    for numero, ligne in enumerate((ctx.texte(p) or '').splitlines(), 1):
+        longue = len(ligne) > LIGNE_MINIFIEE
+        for motif, message in motifs:
+            if motif.search(ligne):
+                embarquee |= longue
+                if not longue:
+                    erreurs += 1
+                    ctx.bilan.erreur(f'Fichiers du poste — {ctx.rel(p)}:{numero} : {message}. Interdit (règle 15, sans exemption) : {conseil}')
+        if bibliotheques and not longue and RE_ENREGISTREMENT_BIBLIOTHEQUE.search(ligne):
+            ctx.bilan.alerte(f'Fichiers du poste — {ctx.rel(p)}:{numero} : enregistrement par une bibliothèque. Vérifier qu\'il se fait '
+                             'dans un fichier neuf déjà ouvert avec open(chemin, \'xb\'), jamais sur un chemin existant')
+    return erreurs, embarquee
+
+
+def ecriture_sur_le_poste(ctx: Contexte) -> None:
+    """Règle 15 : un outil ne modifie, n'écrase, ne déplace ni ne supprime aucun fichier du poste. Pas d'exemption possible."""
+    familles = [(EXT_WEB, POSTE_NAVIGATEUR, CONSEIL_NAVIGATEUR)]
+    if ctx.format == 'C':
+        familles += [(EXT_PYTHON, POSTE_PYTHON, CONSEIL_PROGRAMME), (EXT_SHELL, POSTE_SCRIPT, CONSEIL_PROGRAMME),
+                     ({'.js', '.mjs', '.cjs', '.ts'}, POSTE_NODE, CONSEIL_PROGRAMME)]
+    erreurs, a_verifier = 0, set()
+    for extensions, motifs, conseil in familles:
+        for p in ctx.fichiers_code(extensions):
+            if p.relative_to(ctx.racine).parts[0] in DOSSIERS_INSTALLATION:
+                continue
+            nombre, embarquee = _ecritures_dans_le_fichier(ctx, p, motifs, conseil)
+            erreurs += nombre
+            if embarquee:
+                a_verifier.add(ctx.rel(p))
+    for fichier in sorted(a_verifier):
+        ctx.bilan.alerte(f'Fichiers du poste — {fichier} : une bibliothèque embarquée contient un accès en écriture aux fichiers du poste. '
+                         'Vérifier que l\'outil ne s\'en sert jamais (règle 15)')
+    if not erreurs:
+        portee = 'navigateur, Python, PowerShell et Node' if ctx.format == 'C' else 'navigateur'
+        ctx.bilan.reussi(f'Aucune écriture dans les fichiers du poste repérée ({portee}) : l\'outil ne crée que de nouveaux fichiers à la demande')
+
+
 def motifs_dangereux(ctx: Contexte) -> None:
     erreurs = sum(chercher_motifs(ctx, extensions, motifs) for extensions, motifs in (
         (EXT_PYTHON, MOTIFS_PYTHON), (EXT_WEB, MOTIFS_WEB), (EXT_PHP, MOTIFS_PHP), (EXT_SHELL, MOTIFS_SHELL)))
@@ -736,6 +809,7 @@ def controle_code(ctx: Contexte) -> None:
     analyse_python(ctx)
     syntaxe_javascript(ctx)
     motifs_dangereux(ctx)
+    ecriture_sur_le_poste(ctx)
 
 
 # ================================================================ exemptions motivées
@@ -1862,6 +1936,7 @@ def ecrire_dossier(ctx: Contexte, paquet: Chemin | None) -> None:
               f'- Réutilisable par d\'autres : {champ("Potentiel de réutilisation")} · cellule informée : {champ("Cellule opérationnelle informée")}',
               '- Installation souhaitée : ' + champ("Demande d'installation"),
               f'- Exceptions ouvertes : {", ".join(exceptions) or "aucune"}',
+              f'- Revue de sécurité : {resume_revue(ctx)}',
               f'- Paquet : {paquet.name if paquet else "non fabriqué"}', '']
     rubriques = (('En ordre', bilan.ok), ('À corriger avant de transmettre', bilan.erreurs),
                  ('À regarder', bilan.alertes), ('Non testé', bilan.non_testes))
@@ -1984,7 +2059,7 @@ def lire_options(argv: list[str]) -> argparse.Namespace:
     analyseur.add_argument('dossier', nargs='?', default='.', help='dossier du projet (par défaut : le dossier courant)')
     analyseur.add_argument('--brouillon', action='store_true',
                            help='contrôle d\'étape pour travailler librement : la complétude (champs, SPEC validée, tests, composants) devient une alerte ; '
-                                'secrets, appels externes, code dangereux et tests en échec restent bloquants')
+                                'secrets, appels externes, code dangereux, écriture sur le poste et tests en échec restent bloquants')
     analyseur.add_argument('--sans-paquet', action='store_true', help='contrôle seulement, sans fabriquer le zip')
     analyseur.add_argument('--sans-tests', action='store_true', help='ne lance pas les tests (accepté seulement avec --brouillon)')
     analyseur.add_argument('--exiger-analyses', action='store_true',
@@ -2639,6 +2714,66 @@ def controle_support(ctx: Contexte) -> None:
         ctx.bilan.reussi(f'Fiche du support : {len(entrees)} réponses, tous les messages d\'erreur couverts ({SUPPORT_JSON} à jour)')
 
 
+# ================================================================ revue de sécurité (outil durable)
+REVUE = 'docs/revue-securite.md'
+RE_CONSTAT = re.compile(r'^RS-\d+$')
+
+
+def lire_revue(ctx: Contexte) -> tuple[dict[str, str | None], list[list[str]]] | None:
+    """Les champs d'en-tête et les constats (RS-xx) de la revue de sécurité ; None si elle n'existe pas."""
+    texte = ctx.texte(ctx.racine / REVUE)
+    if texte is None:
+        return None
+    champs = {nom: champ_fiche(texte, nom) for nom in ('Version revue', 'Date', 'Périmètre', 'Revue faite par', 'Résultat')}
+    constats = [c + [''] * (8 - len(c)) for c in lignes_tableau(texte) if c and RE_CONSTAT.match(c[0].strip())]
+    return champs, constats
+
+
+def resume_revue(ctx: Contexte) -> str:
+    """Une ligne pour le dossier de transmission."""
+    if ctx.niveau != NIVEAU_DURABLE or ctx.format == 'D':
+        return 'non exigée à ce niveau'
+    lu = lire_revue(ctx)
+    if lu is None or a_completer(lu[0]['Version revue']):
+        return 'à faire'
+    champs, constats = lu
+    return f"version {champs['Version revue']} · {len(constats)} constat(s) · {champs['Résultat'] or 'résultat non renseigné'}"
+
+
+def controle_revue_securite(ctx: Contexte) -> None:
+    """Outil durable : revue de sécurité de la version livrée, sans constat ouvert (references/revue-securite.md)."""
+    if ctx.niveau != NIVEAU_DURABLE or ctx.format == 'D':
+        return                                             # voie courte : socle de sûreté ; Grist : règles d'accès relues
+    lu = lire_revue(ctx)
+    if lu is None:
+        ctx.exiger(f'Revue de sécurité absente : {REVUE} (references/revue-securite.md : recherche puis contre-examen, '
+                   'constats corrigés avec un test avant la livraison)')
+        return
+    champs, constats = lu
+    vides = [nom for nom, valeur in champs.items() if a_completer(valeur)]
+    if vides:
+        ctx.exiger(f'Revue de sécurité à faire ou à compléter ({REVUE}) : ' + ', '.join(vides))
+        return
+    revue = re.search(r'\d+\.\d+\.\d+', champs['Version revue'] or '')
+    if ctx.version and (not revue or revue.group(0) != ctx.version):
+        ctx.exiger(f"Revue de sécurité faite pour la version {champs['Version revue']}, pas pour {ctx.version} : "
+                   'revoir les changements depuis la version revue')
+    problemes = 0
+    for numero, fichier, gravite, *_reste, statut in (c[:8] for c in constats):
+        etat = statut.strip().lower()
+        if not etat or etat.startswith('ouvert') or a_completer(statut):
+            problemes += 1
+            ctx.exiger(f'Revue de sécurité : {numero} ({gravite or "gravité ?"}, {fichier or "fichier ?"}) encore ouvert : '
+                       'le corriger avec un test qui rejoue l\'attaque, ou noter une exception')
+        elif etat.startswith('exception') and not ctx.derogation_notee(numero):
+            problemes += 1
+            ctx.exiger(f'Revue de sécurité : {numero} en exception, mais absent de docs/derogations.md (décideur, raison, date de revue)')
+        elif etat.startswith('corrig') and 'test' not in etat:
+            ctx.bilan.alerte(f'Revue de sécurité : {numero} corrigé sans test cité (un défaut corrigé = un test ajouté)')
+    if not problemes and revue and revue.group(0) == ctx.version:
+        ctx.bilan.reussi(f"Revue de sécurité de la version {ctx.version} : {len(constats)} constat(s), aucun ouvert")
+
+
 def controler(ctx: Contexte) -> None:
     controle_fichiers(ctx)
     controle_fichiers_livres(ctx)
@@ -2653,6 +2788,7 @@ def controler(ctx: Contexte) -> None:
     controle_accessibilite(ctx)
     controle_assistant(ctx)
     controle_support(ctx)
+    controle_revue_securite(ctx)
     controle_dates(ctx)
     requirements, verrous = controle_dependances(ctx)
     if ctx.format == 'B':

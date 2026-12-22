@@ -2,7 +2,7 @@
 name: entretien-outils
 description: "Entretien des outils maison d'une collectivité, déjà en service, fabriqués avec Claude ou non : dépannage, évolution, reprise d'un outil sans documentation, veille sur les composants. DÉCLENCHER quand un outil existant ne marche plus ou mal (erreur, page blanche, chiffres faux, ne démarre plus, lenteur, après une mise à jour), quand on veut le faire évoluer, quand il faut reprendre un outil dont l'auteur est parti ou qui n'a pas de dossier, quand une faille ou une fin de support touche ses composants, ou pour une revue régulière des outils. NE PAS DÉCLENCHER pour créer un nouvel outil (skill fabrique-outils), pour un progiciel d'éditeur (progiciel de gestion du courrier, progiciel de gestion du patrimoine, outil de tickets… : support de l'éditeur) ni pour un fichier jetable. Impose : remettre en marche avant de comprendre, ne jamais travailler sur l'original, un défaut corrigé = un test ajouté, le dossier de l'outil fait foi, Claude prépare et un humain habilité exécute en production."
 metadata:
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 # Entretien des outils maison
@@ -52,7 +52,7 @@ Un dépannage peut révéler une reprise (pas de dossier) ou une évolution (le 
 1. **Trier** : trois questions (qui est bloqué, depuis quand, qu'est-ce qui a changé juste avant) et la question des données de personnes.
 2. **Stabiliser** : retour à la dernière version qui marchait (format B : `playbook_retour.yaml`, qui remet aussi les données depuis la sauvegarde faite avant la mise à jour, sans rien effacer ; format A : fichier de la version précédente ; format C : MSI précédent ; Grist : sauvegarde ou historique du document).
 3. **Diagnostiquer** : version en service, CHANGELOG, message d'erreur exact, journaux, `playbook_check.yaml` ; tableau des symptômes par format dans `references/depannage.md`.
-4. **Corriger** : test qui reproduit le défaut → correction minimale → tous les tests → `scripts/nouvelle_version.py <dossier> correction "…"` → `build/fabriquer.py` → serveur de test → production.
+4. **Corriger** : test qui reproduit le défaut → correction minimale → tous les tests → `scripts/nouvelle_version.py <dossier> correction "…"` → revue de sécurité de la correction (outil durable) → `build/fabriquer.py` → serveur de test → production.
 5. **Clore** : une ligne dans `docs/incidents.md`, **une réponse dans la fiche du support** (`docs/support.md` : le symptôme tel que l'agent l'a décrit, quoi vérifier, quoi faire), un message simple aux utilisateurs, un retour d'expérience de cinq lignes pour un incident bloquant. Une question « comment fait-on… » devient aussi une question de l'assistant « Une question ? » de l'outil.
 
 ## Parcours 2 — Reprise d'un outil sans dossier
@@ -68,7 +68,7 @@ Ne rien réécrire : d'abord mettre à l'abri, puis documenter, puis améliorer.
 
 ## Parcours 3 — Évolution
 
-Demande en mots simples → impact (règles, données, accès, composants, curseur de la fabrique) → nature de la version (correction, évolution compatible, changement d'usage) et validation qui va avec → SPEC d'abord → test d'abord → code modifié, jamais réécrit → `scripts/nouvelle_version.py` → aide à jour (guide, questions de l'assistant, fiche du support : une réponse qui ne vaut plus est marquée « jusqu'à x.y », pas effacée) → `build/fabriquer.py` → test puis production → CHANGELOG en langage métier et encadré « Nouveautés » du tutoriel → assistant du support régénéré (`assembler_support.py`) → information de la cellule. Détail : `references/evolution.md`.
+Demande en mots simples → impact (règles, données, accès, composants, curseur de la fabrique) → nature de la version (correction, évolution compatible, changement d'usage) et validation qui va avec → SPEC d'abord → test d'abord → code modifié, jamais réécrit → `scripts/nouvelle_version.py` → revue de sécurité des changements pour un outil durable (skill `fabrique-outils`, `references/revue-securite.md`) → aide à jour (guide, questions de l'assistant, fiche du support : une réponse qui ne vaut plus est marquée « jusqu'à x.y », pas effacée) → `build/fabriquer.py` → test puis production → CHANGELOG en langage métier et encadré « Nouveautés » du tutoriel → assistant du support régénéré (`assembler_support.py`) → information de la cellule. Détail : `references/evolution.md`.
 
 ## Parcours 4 — Veille
 
