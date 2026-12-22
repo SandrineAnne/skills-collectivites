@@ -85,6 +85,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Installer ansible-core
-        run: python -m pip install ansible-core==2.22.1
+        run: python -m pip install ansible-core==2.21.7   # dernière version qui accepte Python 3.12
       - name: Playbooks à blanc
         run: python skills/fabrique-outils/scripts/essai_playbooks.py
