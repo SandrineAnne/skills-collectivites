@@ -1,6 +1,6 @@
 # Fabriquer et maintenir ses outils maison — deux skills Claude
 
-**Version 0.5.1 · ébauche publique · à tester, critiquer, améliorer.**
+**Version 0.6.0 · ébauche publique · à tester, critiquer, améliorer.**
 
 Avec Claude, un agent peut fabriquer lui-même, en quelques heures, l’outil dont son service a besoin. Entretenir cet outil dure des années. Ces deux skills génériques encadrent les deux temps, pour toute collectivité ou administration qui veut laisser ses agents créer sans renoncer à la sûreté. Elles sont nées d’un premier usage au Département du Loiret ; nous les partageons pour que d’autres les essaient et nous aident à les améliorer.
 
@@ -24,6 +24,7 @@ Un même dossier suit chaque outil de la fabrication à l’entretien.
 - **Le support répond seul.** Chaque outil durable a sa fiche du support ; un assistant du support 100 % local, de la même famille que celui des agents, les rassemble pour la DSI avec le dossier de fabrication de chaque outil (règles, versions, exploitation, incidents) et se met à jour à chaque version.
 - **Rien n’est écrit sur le poste.** Un outil ne modifie, n’écrase ni ne supprime jamais un fichier du poste de l’agent : il ne crée que de nouveaux fichiers, à sa demande. Claude non plus : il fabrique dans son espace et livre des fichiers à télécharger. Les serveurs ne sont pas concernés.
 - **Une revue de sécurité quand elle est utile.** Pour un outil durable, Claude lit le code comme un attaquant (méthode adaptée de la commande `/security-review` de Claude Code), contre-examine chaque constat et ne garde que les failles sûres, corrigées avec un test. Le contrôle refuse le paquet tant que la revue ne porte pas sur la version livrée. Pas en voie courte : le socle de sûreté y suffit.
+- **Aligné sur les repères de l’ANSSI, sans alourdir.** Comptes, droits, journal, configuration du serveur : les mesures des fiches « ReCyF en pratique » qui touchent un outil maison sont reprises selon son format. Rien de plus pour un simple fichier HTML. Ce n’est ni une certification ni une preuve de conformité.
 - **Zéro régression.** Modifier, jamais réécrire : ce qui disparaît sans être annoncé est refusé ; sorties de référence, dates limites et barèmes datés sont vérifiés ; les données sont sauvegardées avant chaque mise à jour et le retour arrière les remet.
 - **La méthode suit le risque, pas la durée.** Un curseur à quatre niveaux : jetable, partagé, durable, avis d’abord.
 - **L’entretien suit ce que coûte une panne.** Trois classes d’outils, un mode dégradé pour les outils essentiels, une journée d’entretien par an.

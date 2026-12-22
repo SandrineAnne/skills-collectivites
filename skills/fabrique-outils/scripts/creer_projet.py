@@ -120,6 +120,14 @@ def ecrire(chemin: pathlib.Path, texte: str) -> None:
     chemin.write_text(texte, encoding='utf-8')
 
 
+def comptes_du_format(format_outil: str) -> str:
+    """Ligne « Comptes et droits » de la fiche DSI : à remplir seulement pour un outil qui a des comptes (serveur ou Grist)."""
+    if format_outil in ('B', 'D'):
+        return ('À COMPLÉTER (qui donne les accès, qui les retire au départ ; date de la dernière revue des comptes et des droits : '
+                'la mise en service compte, puis une fois par an. Outil sans compte : écrire seulement « sans objet »)')
+    return 'sans objet (aucun compte)'
+
+
 def cible_du_gabarit(relatif: pathlib.Path, nom: str) -> str:
     if relatif.name in NOMS_SPECIAUX:
         return NOMS_SPECIAUX[relatif.name]
@@ -184,7 +192,8 @@ def main(argv: list[str]) -> int:
     valeurs = {'NOM': options.nom, 'TITRE': options.titre or options.nom, 'VERSION': VERSION_DEPART, 'FORMAT': options.format,
                'NIVEAU': 'partagé' if partage else 'durable', 'DATE': datetime.date.today().isoformat(), 'PORT': options.port, 'PORT_INTERNE': '80', 'IMAGE': options.image,
                'DOMAINE': f'{options.nom}.exemple.fr',
-               'OU_TROUVER': f'https://{options.nom}.exemple.fr' if options.format == 'B' else 'À COMPLÉTER'}
+               'OU_TROUVER': f'https://{options.nom}.exemple.fr' if options.format == 'B' else 'À COMPLÉTER',
+               'COMPTES': comptes_du_format(options.format)}
     poser_gabarits(dest, valeurs)
     ecrire(dest / 'SPEC.md', SPEC_COURTE.format(titre=valeurs['TITRE']) if partage else spec_depuis_modele(valeurs['TITRE']))
     ecrire(dest / 'VERSION', VERSION_DEPART + '\n')

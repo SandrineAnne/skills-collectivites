@@ -2,7 +2,7 @@
 name: entretien-outils
 description: "Entretien des outils maison d'une collectivité, déjà en service, fabriqués avec Claude ou non : dépannage, évolution, reprise d'un outil sans documentation, veille sur les composants. DÉCLENCHER quand un outil existant ne marche plus ou mal (erreur, page blanche, chiffres faux, ne démarre plus, lenteur, après une mise à jour), quand on veut le faire évoluer, quand il faut reprendre un outil dont l'auteur est parti ou qui n'a pas de dossier, quand une faille ou une fin de support touche ses composants, ou pour une revue régulière des outils. NE PAS DÉCLENCHER pour créer un nouvel outil (skill fabrique-outils), pour un progiciel d'éditeur (progiciel de gestion du courrier, progiciel de gestion du patrimoine, outil de tickets… : support de l'éditeur) ni pour un fichier jetable. Impose : remettre en marche avant de comprendre, ne jamais travailler sur l'original, un défaut corrigé = un test ajouté, le dossier de l'outil fait foi, Claude prépare et un humain habilité exécute en production."
 metadata:
-  version: "0.5.1"
+  version: "0.6.0"
 ---
 
 # Entretien des outils maison
@@ -72,7 +72,7 @@ Demande en mots simples → impact (règles, données, accès, composants, curse
 
 ## Parcours 4 — Veille
 
-`scripts/veille_outils.py <dossier des outils>` lit le dossier de chaque outil et classe ce qui est à traiter maintenant (support terminé, incident ouvert, contrôle en échec, barème périmé), à planifier (fin de support dans moins de 6 mois, barème à moins de 60 jours de sa fin, restauration jamais essayée ou ancienne, exception à revoir, module de tutoriel ancien, fiche du support ou inventaire de non-régression manquants, assistant du support en retard sur un outil avec `--base-support`) ou en ordre ; `--chercher php` retrouve en une commande les outils touchés par une faille. Revue trimestrielle, éventuellement en tâche programmée ; chaque année, **revue du parc** : garder, mutualiser, retirer ou remonter au processus, rustines réexaminées, questions-tests d'IA rejouées (`references/veille.md`).
+`scripts/veille_outils.py <dossier des outils>` lit le dossier de chaque outil et classe ce qui est à traiter maintenant (support terminé, incident ouvert, contrôle en échec, barème périmé), à planifier (fin de support dans moins de 6 mois, barème à moins de 60 jours de sa fin, restauration jamais essayée ou ancienne, revue annuelle des comptes et des droits non faite (serveur, Grist), exception à revoir, module de tutoriel ancien, fiche du support ou inventaire de non-régression manquants, assistant du support en retard sur un outil avec `--base-support`) ou en ordre ; `--chercher php` retrouve en une commande les outils touchés par une faille. Revue trimestrielle, éventuellement en tâche programmée ; chaque année, **revue du parc** : garder, mutualiser, retirer ou remonter au processus, rustines réexaminées, questions-tests d'IA rejouées (`references/veille.md`).
 
 ## Scripts (bibliothèque standard Python, testés par `scripts/autotest_entretien.py`)
 

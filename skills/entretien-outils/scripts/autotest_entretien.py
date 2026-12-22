@@ -238,7 +238,10 @@ def essais_veille(banc: Banc, tmp: pathlib.Path) -> None:
     parc.mkdir()
     sain = banc.projet('sain', dossier=parc)
     restauration = r'(?m)^(- Dernier essai de restauration[^:\n]*:).*$'
-    (sain / 'docs' / 'fiche-dsi.md').write_text(re.sub(restauration, r'\1 02/11/2026', lire(sain / 'docs' / 'fiche-dsi.md')), encoding='utf-8')
+    comptes = r'(?m)^(- Comptes et droits[^:\n]*:).*$'
+    fiche_saine = re.sub(restauration, r'\1 02/11/2026', lire(sain / 'docs' / 'fiche-dsi.md'))
+    fiche_saine = re.sub(comptes, r'\1 donnés par le référent, retirés au départ ; revue le 02/11/2026', fiche_saine)
+    (sain / 'docs' / 'fiche-dsi.md').write_text(fiche_saine, encoding='utf-8')
     livraison = lancer(sain / 'build' / 'fabriquer.py', str(sain), '--date', DATE)       # paquet fabriqué : inventaire de non-régression écrit
     verifier(livraison.returncode == 0 and (sain / 'build' / 'inventaire.json').exists(), 'outil en règle livré : inventaire de non-régression écrit',
              livraison.stdout[-1500:])
@@ -271,6 +274,19 @@ def essais_veille(banc: Banc, tmp: pathlib.Path) -> None:
     verifier('classe 1 : mode dégradé à écrire' in r.stdout and 'contrôle embarqué ancien (0.9' in r.stdout and 'classe non fixée' in r.stdout,
              'revue : classe 1 sans mode dégradé, contrôle embarqué ancien et outil sans classe signalés', r.stdout)
     verifier('restauration' in texte.split('## À planifier')[1] or 'restauration' in maintenant, 'essai de restauration manquant rappelé pour les autres')
+    verifier('revue des comptes et des droits non datée' in texte.split('## En ordre')[0],
+             'revue annuelle des comptes et des droits rappelée pour un outil sur serveur qui ne l\'a pas datée')
+    sans_compte = banc.projet('sans-compte', dossier=parc)
+    fiche = re.sub(restauration, r'\1 02/11/2026', lire(sans_compte / 'docs' / 'fiche-dsi.md'))
+    (sans_compte / 'docs' / 'fiche-dsi.md').write_text(re.sub(comptes, r'\1 sans objet (pas de compte, réseau interne)', fiche), encoding='utf-8')
+    vieux = banc.projet('revue-ancienne', dossier=parc)
+    fiche = re.sub(restauration, r'\1 02/11/2026', lire(vieux / 'docs' / 'fiche-dsi.md'))
+    (vieux / 'docs' / 'fiche-dsi.md').write_text(re.sub(comptes, r'\1 revue le 15/09/2025', fiche), encoding='utf-8')
+    r_comptes = lancer(script, str(parc), '--date', DATE)
+    bloc_sans = r_comptes.stdout.split('Sans-compte')[1].split('\n- ')[0] if 'Sans-compte' in r_comptes.stdout else ''
+    verifier('comptes' not in bloc_sans and 'Revue-ancienne' in r_comptes.stdout
+             and 'dernière revue des comptes et des droits il y a plus d\'un an (2025-09-15)' in r_comptes.stdout,
+             'outil « sans objet » : pas de rappel ; revue de plus d\'un an : rappelée', r_comptes.stdout[-2500:])
     verifier('antérieur au correctif de sûreté' in r.stdout.split('## À planifier')[0],
              'un outil dont le contrôle est antérieur au correctif de sûreté est à traiter maintenant', r.stdout)
     piege = banc.projet('piege', dossier=parc)

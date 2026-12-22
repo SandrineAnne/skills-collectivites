@@ -41,7 +41,7 @@ Le dossier de transmission existe dès le premier contrôle : l'agent peut l'env
 1. **Jalon 1** : `python3 scripts/creer_projet.py <nom> --format A|B|C|D --titre "…"` dès que la SPEC est lancée.
 2. **En cours de route** : `python3 build/fabriquer.py --brouillon` pour voir où l'on en est (les champs « À COMPLÉTER » ne bloquent pas).
 3. **Jalon 3** : `python3 build/fabriquer.py`. S'il refuse, corriger puis relancer. Ne jamais contourner le contrôle : s'il faut une exception, la noter dans `docs/derogations.md`.
-4. **Mise en service (format B)** : donner à la DSI le zip et la fiche. Elle (ou la cellule) lance `playbook_deploy.yaml` depuis Semaphore sur le serveur de test, puis `playbook_check.yaml`, puis recommence en production.
+4. **Mise en service (format B)** : donner à la DSI le zip et la fiche. Elle (ou la cellule) lance `playbook_deploy.yaml` depuis Semaphore sur le serveur de test, puis `playbook_check.yaml`, puis recommence en production. Avant la production, elle relit le compose, le vhost et les playbooks : ils ont été écrits par une IA à partir des gabarits du socle.
 
 ## Mise en service avec Semaphore
 

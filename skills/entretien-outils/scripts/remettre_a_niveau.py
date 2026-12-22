@@ -296,6 +296,8 @@ def main(argv: list[str]) -> int:
                'NIVEAU': 'partagé' if partage else 'durable', 'DATE': (options.date or datetime.date.today()).isoformat(),
                'PORT': '8150', 'PORT_INTERNE': '80', 'IMAGE': 'À-COMPLÉTER:0.0.0', 'DOMAINE': f'{nom}.exemple.fr',
                'OU_TROUVER': f'https://{nom}.exemple.fr' if options.format == 'B' else 'À COMPLÉTER'}
+    # skill de fabrication antérieure à la ligne « Comptes et droits » : on garde un champ à compléter
+    valeurs['COMPTES'] = getattr(creer_projet, 'comptes_du_format', lambda _f: 'À COMPLÉTER')(options.format)
     remise = Remise(racine, valeurs)
     poser_gabarits(remise, creer_projet)
     poser_spec_et_version(remise, creer_projet)

@@ -34,3 +34,5 @@ L'outil est interne par défaut. Ouvrir à l'extérieur est une décision explic
 - Limitation du nombre de tentatives de connexion, taille et type des dépôts contrôlés, messages d'erreur sans détail technique.
 - Tutoriel sans jargon interne ni nom d'agent ; contact du support dans le chapitre « À propos » du guide.
 - Procédure d'arrêt d'urgence écrite dans la page d'exploitation, avec la fonction de la personne qui peut l'exécuter.
+- Comptes externes : double facteur (ReCyF, objectif 8) ; s'il est impossible, les compensations sont notées dans `docs/derogations.md` (adresses autorisées, plages horaires, surveillance renforcée).
+- Hébergement : un outil ouvert à l'extérieur ne partage pas le serveur des outils internes sensibles, sauf décision écrite de la DSI (ReCyF, cloisonnement).
