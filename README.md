@@ -1,8 +1,8 @@
 # Fabriquer et maintenir ses outils maison — deux skills Claude
 
-**Version 0.6.0 · ébauche publique · à tester, critiquer, améliorer.**
+**Version 0.6.0 · à essayer, critiquer, améliorer.**
 
-> 🟢 **La méthode sert chaque jour au Département du Loiret, où elle est née.** Cette version publique en est tirée : c'est encore une ébauche, et [ce qui reste à faire](#ce-qui-nest-pas-encore-fait) est écrit.
+> 🟢 **Utilisable dès maintenant.** La méthode sert chaque jour au Département du Loiret, où elle est née (il va bien, merci). Cette version publique y ajoute les repères de l'ANSSI, sans label ni certification. [Ce qui n'a pas encore été essayé](#ce-qui-nest-pas-encore-fait) est écrit.
 >
 > Un défaut, une idée ? [Le dire ici](https://github.com/SandrineAnne/fabriquer-et-maintenir-ses-outils/issues). Le 17 novembre 2026, des défauts signalés le matin [étaient corrigés avant midi](https://github.com/SandrineAnne/fabriquer-et-maintenir-ses-outils/releases/tag/V0.1.1).
 
@@ -62,7 +62,7 @@ Les contournements connus sont rejoués par `autotest_surete.py`. Vous en trouve
 
 ## Ce qui n’est pas encore fait
 
-C’est une ébauche, et nous le disons franchement :
+La méthode sert chaque jour, mais tout n’a pas été essayé, et nous le disons franchement :
 
 - les skills n’ont pas encore été éprouvées sur un vrai incident ;
 - les playbooks de déploiement ont été essayés sur un vrai Docker par un contributeur : quatre des six défauts relevés sont corrigés (santé du conteneur, retour arrière, rechargement de nginx, propriétaire du dossier des données), les autres restent à faire (ticket n° 4) ; la sauvegarde avant mise à jour et `playbook_retour.yaml` ne sont essayés qu’à blanc ;
